@@ -26,6 +26,14 @@
   button:disabled { background: #bbb; color: #fff; }
   .item { background: #fff; border-radius: 8px; padding: 10px 12px; margin: 6px 0; border: 1px solid var(--line); }
   .item.cand { border-left: 4px solid var(--gold); }
+  .item.st-act { border-left: 5px solid #2E7D32; } .item.st-vac { border-left: 5px solid #1565C0; }
+  .item.st-left { border-left: 5px solid #9E9E9E; opacity: .6; } .item.st-abs { border-left: 5px solid #C62828; }
+  .item.st-chk { border-left: 5px solid #E65100; } .item.st-cand { border-left: 5px solid var(--gold); }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px; margin-left: 6px; vertical-align: 1px; }
+  .b-act { background: #E8F5E9; color: #1B5E20; } .b-vac { background: #E3F2FD; color: #0D47A1; } .b-left { background: #EEEEEE; color: #424242; }
+  .b-abs { background: #FFEBEE; color: #B71C1C; } .b-chk { background: #FFF3E0; color: #BF360C; } .b-cand { background: #FBF3D5; color: #6B5300; }
+  .card.st-act { border-color: #2E7D32; } .card.st-vac { border-color: #1565C0; } .card.st-left { border-color: #9E9E9E; }
+  .card.st-abs { border-color: #C62828; } .card.st-chk { border-color: #E65100; }
   .id { font-weight: 700; font-size: 13px; } .nm { font-size: 15px; } .meta { font-size: 12px; color: var(--grey); }
   .card { background: #fff; border-radius: 10px; padding: 14px; border: 2px solid var(--gold); display: flex; gap: 12px; }
   .card img { width: 86px; height: 104px; object-fit: cover; border-radius: 6px; background: #eee; }
@@ -214,17 +222,34 @@
   /* ---------- search: every word must match somewhere ---------- */
   function norm(w) { var s = String(w).toUpperCase().replace(/-/g, '').replace(/HNC/g, ''); var m = /^TR0*(\d+)$/.exec(s); return (m ? 'TR' + m[1] : s).toLowerCase(); }
   function hay(p) { return (p[0] + ' ' + norm(p[0]) + ' ' + p[1] + ' ' + p[2] + ' ' + p[3] + ' ' + p[5] + ' ' + String(p[5]).replace(/\D/g, '') + ' ' + p[6] + ' ' + norm(p[6])).toLowerCase(); }
+  /** status → colour group: act / vac / left / abs / chk / cand / '' */
+  function stCls(p) {
+    var t = String(p[4] || '').toUpperCase();
+    if (p[8] || /^CANDIDATE/.test(t)) return 'cand';
+    if (/ABSCOND|RUN ?AWAY/.test(t)) return 'abs';
+    if (/VACATION|LEAVE/.test(t)) return 'vac';
+    if (/CHECK/.test(t)) return 'chk';
+    if (/RESIGN|TERMIN|EXIT|LEFT|CANCEL/.test(t)) return 'left';
+    if (/ACTIVE/.test(t)) return 'act';
+    return '';
+  }
+  var ST_ORDER = { act: 0, vac: 0, chk: 0, '': 0, cand: 0, abs: 1, left: 2 };
   function filter() {
     var words = $('q').value.toLowerCase().trim().split(/\s+/).filter(Boolean), h = '', n = 0;
     $('liveBtn').classList.toggle('hide', !words.length);
     if (!words.length) { $('list').innerHTML = '<div class="meta">Type part of a name, ID, branch or mobile.</div>'; return; }
-    for (var i = 0; i < staff.length && n < 40; i++) {
+    var hits = [];
+    for (var i = 0; i < staff.length && hits.length < 120; i++) {
       var p = staff[i], s = p._h || (p._h = hay(p));
-      if (words.every(function (w) { return s.indexOf(w) >= 0 || s.indexOf(norm(w)) >= 0; })) {
-        h += '<div class="item' + (p[8] ? ' cand' : '') + '" onclick="pick(' + i + ')"><div class="id">' + esc(p[0]) + (p[7] ? ' · 📷' : '') + '</div><div class="nm">' + esc(p[1]) +
-             '</div><div class="meta">' + esc([p[2], p[3], p[4]].filter(Boolean).join(' · ')) + '</div></div>'; n++;
-      }
+      if (words.every(function (w) { return s.indexOf(w) >= 0 || s.indexOf(norm(w)) >= 0; })) hits.push(i);
     }
+    hits.sort(function (a, b) { return ST_ORDER[stCls(staff[a])] - ST_ORDER[stCls(staff[b])] || a - b; });   // left staff at the bottom
+    hits.slice(0, 40).forEach(function (i) {
+      var p = staff[i], c = stCls(p);
+      h += '<div class="item' + (c ? ' st-' + c : '') + '" onclick="pick(' + i + ')"><div class="id">' + esc(p[0]) + (p[7] ? ' · 📷' : '') +
+           (p[4] && c ? '<span class="badge b-' + c + '">' + esc(c === 'cand' ? String(p[4]).replace(/^Candidate\s*·\s*/i, '') || 'Candidate' : p[4]) + '</span>' : '') +
+           '</div><div class="nm">' + esc(p[1]) + '</div><div class="meta">' + esc([p[2], p[3], c ? '' : p[4]].filter(Boolean).join(' · ')) + '</div></div>'; n++;
+    });
     $('list').innerHTML = h || '<div class="meta">No match in the list.</div>';
   }
   function live() {
@@ -242,6 +267,7 @@
     sel = p; cancelPrev();
     $('pid').textContent = p[0] + (p[8] ? ' · candidate' : ''); $('pname').textContent = p[1];
     $('pmeta').textContent = [p[2], p[3], p[4]].filter(Boolean).join(' · ');
+    var pc = document.querySelector('#person .card') || $('pname').closest('.card'); if (pc) pc.className = 'card' + (stCls(p) && stCls(p) !== 'cand' ? ' st-' + stCls(p) : '');
     $('pphoto').src = ''; $('pphoto').classList.add('hide');
     var main = ['Photo', 'Signed offer', 'CV'], icons = { 'Photo': '📷', 'Signed offer': '📄', 'CV': '📑', 'QID': '🪪', 'Licence': '🚗', 'Passport': '🛂', 'Other': '📎' };
     $('mainBtns').innerHTML = main.map(function (t) { return '<button class="gold" onclick="choose(\'' + t + '\')">' + icons[t] + ' ' + (t === 'Signed offer' ? 'Offer' : t) + '</button>'; }).join('');
