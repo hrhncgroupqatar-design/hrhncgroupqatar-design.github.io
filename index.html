@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#2B2B2B">
+<title>HNC Upload</title>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  :root { --char:#2B2B2B; --gold:#C9A227; --off:#F7F5F0; --grey:#6B6B6B; --line:#e5e0d3; }
+  * { box-sizing: border-box; }
+  body { font-family: Roboto, Arial, sans-serif; margin: 0; background: var(--off); color: var(--char); }
+  header { background: var(--char); color: var(--gold); padding: 12px 16px; font-family: Poppins, Arial, sans-serif; font-weight: 700; font-size: 17px;
+           display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 5; }
+  header button { width: auto; margin: 0; padding: 7px 12px; font-size: 14px; background: var(--gold); color: var(--char); }
+  main { padding: 14px; max-width: 560px; margin: 0 auto; }
+  input[type=text], input[type=password], input[type=search], select { width: 100%; padding: 13px 12px; font-size: 16px; border: 2px solid var(--gold); border-radius: 8px; margin: 6px 0; background: #fff; }
+  button { width: 100%; padding: 13px; font-size: 16px; font-weight: 700; border: none; border-radius: 8px; background: var(--char); color: #fff; margin-top: 8px; }
+  button.gold { background: var(--gold); color: var(--char); }
+  button.light { background: #fff; color: var(--char); border: 1px solid #ccc; }
+  button.small { width: auto; padding: 8px 12px; font-size: 14px; margin: 4px 4px 0 0; }
+  button:disabled { background: #bbb; color: #fff; }
+  .item { background: #fff; border-radius: 8px; padding: 10px 12px; margin: 6px 0; border: 1px solid var(--line); }
+  .item.cand { border-left: 4px solid var(--gold); }
+  .id { font-weight: 700; font-size: 13px; } .nm { font-size: 15px; } .meta { font-size: 12px; color: var(--grey); }
+  .card { background: #fff; border-radius: 10px; padding: 14px; border: 2px solid var(--gold); display: flex; gap: 12px; }
+  .card img { width: 86px; height: 104px; object-fit: cover; border-radius: 6px; background: #eee; }
+  .card .nm { font-size: 18px; font-weight: 700; margin: 3px 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .grid button { margin: 0; padding: 14px 6px; font-size: 14px; }
+  .grid.big button { padding: 18px 6px; font-size: 15px; }
+  .doc { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 2px; border-bottom: 1px solid var(--line); }
+  .doc a { color: #1F4E79; text-decoration: none; }
+  .prev { margin-top: 10px; background: #fff; border-radius: 8px; padding: 10px; border: 1px dashed var(--gold); }
+  .prev img { max-width: 100%; max-height: 300px; display: block; margin: 0 auto; border-radius: 6px; }
+  .thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; background: #eee; float: left; margin-right: 10px; }
+  .banner { background: #FFF2CC; border: 1px solid var(--gold); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-bottom: 6px; }
+  h3 { font-family: Poppins, Arial, sans-serif; font-size: 14px; margin: 16px 0 4px; color: var(--grey); }
+  #msg { margin: 10px 0; font-size: 14px; min-height: 20px; white-space: pre-line; } .ok { color: #2E7D32; } .err { color: #C00000; }
+  .hide { display: none !important; }
+  .clear { clear: both; }
+  .ed { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; margin-top: 6px; border-radius: 4px; }
+  .ed img { display: block; width: 100%; max-height: none; border-radius: 0; }
+  .cbox { position: absolute; border: 2px solid var(--gold); box-shadow: 0 0 0 9999px rgba(0,0,0,.5); }
+  .cbox i { position: absolute; width: 30px; height: 30px; background: var(--gold); border: 3px solid #fff; border-radius: 50%; }
+  .cbox i[data-h=nw] { left: -15px; top: -15px; } .cbox i[data-h=ne] { right: -15px; top: -15px; }
+  .cbox i[data-h=sw] { left: -15px; bottom: -15px; } .cbox i[data-h=se] { right: -15px; bottom: -15px; }
+  .step { font-size: 17px; font-weight: 700; margin: 4px 0 8px; }
+  .row2 { display: flex; gap: 8px; } .row2 button { flex: 1; }
+  .litem { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px; margin: 6px 0; }
+  .litem img { width: 70px; height: 70px; object-fit: cover; border-radius: 6px; background: #eee; }
+  .litem .nm { flex: 1; } .litem button { width: auto; margin: 0; padding: 8px 12px; }
+  input[type=tel] { width: 100%; padding: 13px 12px; font-size: 16px; border: 2px solid var(--gold); border-radius: 8px; margin: 6px 0; background: #fff; }
+</style>
+</head>
+<body>
+<header><span>HNC · Documents</span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button></span></header>
+<div id="ageLine" style="font-size:11px;color:#777;text-align:right;padding:2px 12px"></div>
+<main>
+  <section id="login">
+    <input type="text" id="u" placeholder="Username" autocapitalize="off" autocomplete="username">
+    <input type="password" id="p" placeholder="Password" inputmode="numeric" autocomplete="current-password">
+    <label style="display:block;margin:6px 0;font-size:14px"><input type="checkbox" id="remember" checked style="width:auto"> Remember this phone (90 days)</label>
+    <button onclick="doLogin()">Log in</button>
+  </section>
+
+  <section id="search" class="hide">
+    <div id="assignBanner" class="banner hide"></div>
+    <button class="gold" id="newLeadBtn" onclick="openLead()">➕ New lead – scan his IDs</button>
+    <input type="search" id="q" placeholder="Search: name, ID, C198, branch, mobile…  e.g. muha khar" autocomplete="off">
+    <div id="list"></div>
+    <button id="liveBtn" class="light hide" onclick="live()">Not found? 🔄 Search live (newest rows)</button>
+  </section>
+
+  <section id="person" class="hide">
+    <div class="card">
+      <img id="pphoto" alt="">
+      <div><div class="id" id="pid"></div><div class="nm" id="pname"></div><div class="meta" id="pmeta"></div></div>
+    </div>
+    <div class="grid big" id="mainBtns"></div>
+    <h3>More</h3>
+    <div class="grid" id="moreBtns"></div>
+    <input type="file" id="fileIn" class="hide">
+    <div id="prevBox" class="prev hide">
+      <div class="meta" id="prevTitle"></div>
+      <div id="prevBody"></div>
+      <button class="light hide" id="addPgBtn" onclick="addPage()">➕ Add page</button>
+      <button class="gold" id="upBtn" onclick="upload()">⬆ Upload</button>
+      <button class="light" onclick="cancelPrev()">Cancel</button>
+    </div>
+    <h3>Saved documents</h3>
+    <div id="docs" class="meta">…</div>
+    <button class="light" onclick="back()">← Back to search</button>
+  </section>
+
+  <section id="inbox" class="hide">
+    <button class="gold" onclick="sortNow()">⚡ Sort HR INBOX + CV LEADS now</button>
+    <div id="inList"></div>
+    <button class="light" onclick="back()">← Back to search</button>
+  </section>
+
+  <section id="lead" class="hide">
+    <div class="banner">Candidate in front of you: scan his documents. QID first is best – the name, QID no, date of birth and nationality are read from it.</div>
+    <div class="grid big">
+      <button class="gold" onclick="leadAdd('QID')">🪪 QID</button>
+      <button class="gold" onclick="leadAdd('Passport')">🛂 Passport</button>
+      <button class="gold" onclick="leadAdd('Licence')">🚗 Licence</button>
+      <button class="light" onclick="leadAdd('CV')">📑 CV</button>
+      <button class="light" onclick="leadAdd('Photo')">📷 His photo</button>
+      <button class="light" onclick="leadAdd('Other')">📎 Other</button>
+    </div>
+    <div id="leadItems"></div>
+    <input type="tel" id="lmob" placeholder="Mobile (IDs don't show it)" inputmode="tel">
+    <input type="text" id="ljob" placeholder="Job applied for (optional)" list="jobList" autocomplete="off">
+    <datalist id="jobList"></datalist>
+    <input type="text" id="lname" placeholder="Name – only if the QID can't be read (optional)" autocapitalize="characters">
+    <button class="gold" id="leadBtn" onclick="createLead()">✚ Create lead</button>
+    <div id="leadDone" class="hide"></div>
+    <button class="light" onclick="back()">← Back to search</button>
+  </section>
+
+  <!-- front / back scanner, used by New lead and by QID / Licence on a person -->
+  <div id="scanBox" class="prev hide">
+    <div class="step" id="scanStep"></div>
+    <div id="scanPrev"></div>
+    <div class="row2" id="scanBtns"></div>
+    <button class="light" onclick="scanCancel()">Cancel</button>
+  </div>
+  <input type="file" id="camIn" class="hide" accept="image/*" capture="environment">
+
+  <div id="msg"></div>
+</main>
+<script>
+  /* HNC Upload (file on the phone): talks to the web app by POST – same functions as the online page */
+  var API = 'https://script.google.com/macros/s/AKfycbwruaZuZthY6cai-itMTfQuuuHlVgIKeMAencBO_3PmnSb62GrseSDZ7zzpq1c83k09/exec';
+  function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lsSet(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+  function apiCall(fn, args) {
+    return fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) })
+      .then(function (r) { if (!r.ok) throw new Error('Network error ' + r.status); return r.json(); })
+      .then(function (j) { if (!j.ok) throw new Error(j.error || 'Error'); return j.data; });
+  }
+  function apiRunner() {
+    var ok = null, ko = null, r = new Proxy({}, { get: function (_, name) {
+      if (name === 'withSuccessHandler') return function (f) { ok = f; return r; };
+      if (name === 'withFailureHandler') return function (f) { ko = f; return r; };
+      return function () {
+        var a = Array.prototype.slice.call(arguments);
+        apiCall(name, a).then(function (d) { if (ok) ok(d); }, function (e) {
+          if (/Failed to fetch|NetworkError|Network error/i.test(e.message)) e = new Error('No connection – check internet and try again.');
+          if (ko) ko(e); else alert(e.message);
+        });
+      };
+    } });
+    return r;
+  }
+  var google = { script: {} };
+  Object.defineProperty(google.script, 'run', { get: apiRunner });
+</script>
+<script>
+  var token = lsGet('hncDocToken'), devKey = lsGet('hncDevKey'), staff = [], types = [], sel = null, pend = [], assign = null, queue = [], curType = '';
+  function $(i) { return document.getElementById(i); }
+  function msg(t, ok) { $('msg').textContent = t || ''; $('msg').className = ok ? 'ok' : 'err'; }
+  function show(id) { ['login', 'search', 'person', 'inbox', 'lead'].forEach(function (s) { $(s).classList.toggle('hide', s !== id); }); window.scrollTo(0, 0); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function fail(e) {
+    var m = e.message || String(e);
+    if (/expired/i.test(m) && devKey) { resume(); return; }
+    msg(m, false);
+    if (/expired|log in/i.test(m)) { lsSet('hncDocToken', ''); token = ''; show('login'); }
+  }
+  function resume() {
+    msg('Session renewed – reconnecting…', true);
+    google.script.run.withSuccessHandler(function (t) { token = t; lsSet('hncDocToken', t); msg('Reconnected. Please tap again.', true); })
+      .withFailureHandler(function (e) { devKey = ''; lsSet('hncDevKey', ''); token = ''; lsSet('hncDocToken', ''); msg(e.message || String(e), false); show('login'); }).apiResume(devKey);
+  }
+  function run() { return google.script.run.withFailureHandler(fail); }
+
+  /* ---------- login + list ---------- */
+  function doLogin() {
+    msg('Checking…', true);
+    if ($('remember').checked) {
+      run().withSuccessHandler(function (r) { token = r.token; devKey = r.key; lsSet('hncDocToken', token); lsSet('hncDevKey', devKey); loadList(); })
+        .apiRemember($('u').value, $('p').value, (navigator.userAgent.match(/\(([^)]+)\)/) || ['', 'phone'])[1]);
+    } else run().withSuccessHandler(function (t) { token = t; lsSet('hncDocToken', t); loadList(); }).photoLogin($('u').value, $('p').value);
+  }
+  function applyList(d, quiet) {
+    staff = d.list; types = d.types; setPending(d.pending);
+    $('jobList').innerHTML = (d.jobs || []).map(function (j) { return '<option value="' + esc(j) + '">'; }).join('');
+    if (!quiet) { msg(staff.length + ' people ready.', true); show('search'); filter(); $('q').focus(); } else filter();
+    showAge();
+  }
+  function loadList(quiet) {
+    if (!quiet) msg('Loading…', true);
+    run().withSuccessHandler(function (d) {
+      try { localStorage.setItem('hncListCache', JSON.stringify({ t: Date.now(), d: d })); } catch (e) {}
+      applyList(d, quiet); if (quiet) msg('Staff list updated (' + d.list.length + ').', true);
+    }).docsList(token);
+  }
+  function refreshList() { if (!token) { show('login'); return; } loadList(true); msg('Updating staff list…', true); }
+  function cacheGet() { try { return JSON.parse(localStorage.getItem('hncListCache') || 'null'); } catch (e) { return null; } }
+  function showAge() {
+    var c = cacheGet(); if (!c) { $('ageLine').textContent = ''; return; }
+    var m = Math.floor((Date.now() - c.t) / 60000);
+    $('ageLine').textContent = 'Staff list loaded ' + (m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h ago') + ' · ↻ to update';
+  }
+  setInterval(showAge, 60000);
+  function setPending(n) { $('inboxBtn').classList.remove('hide'); $('inboxBtn').textContent = '📥 Inbox' + (n ? ' (' + n + ')' : ''); }
+
+  /* ---------- search: every word must match somewhere ---------- */
+  function norm(w) { var s = String(w).toUpperCase().replace(/-/g, '').replace(/HNC/g, ''); var m = /^TR0*(\d+)$/.exec(s); return (m ? 'TR' + m[1] : s).toLowerCase(); }
+  function hay(p) { return (p[0] + ' ' + norm(p[0]) + ' ' + p[1] + ' ' + p[2] + ' ' + p[3] + ' ' + p[5] + ' ' + String(p[5]).replace(/\D/g, '') + ' ' + p[6] + ' ' + norm(p[6])).toLowerCase(); }
+  function filter() {
+    var words = $('q').value.toLowerCase().trim().split(/\s+/).filter(Boolean), h = '', n = 0;
+    $('liveBtn').classList.toggle('hide', !words.length);
+    if (!words.length) { $('list').innerHTML = '<div class="meta">Type part of a name, ID, branch or mobile.</div>'; return; }
+    for (var i = 0; i < staff.length && n < 40; i++) {
+      var p = staff[i], s = p._h || (p._h = hay(p));
+      if (words.every(function (w) { return s.indexOf(w) >= 0 || s.indexOf(norm(w)) >= 0; })) {
+        h += '<div class="item' + (p[8] ? ' cand' : '') + '" onclick="pick(' + i + ')"><div class="id">' + esc(p[0]) + (p[7] ? ' · 📷' : '') + '</div><div class="nm">' + esc(p[1]) +
+             '</div><div class="meta">' + esc([p[2], p[3], p[4]].filter(Boolean).join(' · ')) + '</div></div>'; n++;
+      }
+    }
+    $('list').innerHTML = h || '<div class="meta">No match in the list.</div>';
+  }
+  function live() {
+    msg('Searching the newest rows…', true);
+    run().withSuccessHandler(function (r) {
+      r.forEach(function (e) { var k = staff.findIndex(function (x) { return x[0] === e[0]; }); if (k >= 0) staff[k] = e; else staff.unshift(e); });
+      msg(r.length ? r.length + ' found.' : 'Not found in the newest rows either.', !!r.length); filter();
+    }).docsLive(token, $('q').value);
+  }
+
+  /* ---------- person ---------- */
+  function pick(i) {
+    var p = staff[i];
+    if (assign) { doAssign(p); return; }
+    sel = p; cancelPrev();
+    $('pid').textContent = p[0] + (p[8] ? ' · candidate' : ''); $('pname').textContent = p[1];
+    $('pmeta').textContent = [p[2], p[3], p[4]].filter(Boolean).join(' · ');
+    $('pphoto').src = ''; $('pphoto').classList.add('hide');
+    var main = ['Photo', 'Signed offer', 'CV'], icons = { 'Photo': '📷', 'Signed offer': '📄', 'CV': '📑', 'QID': '🪪', 'Licence': '🚗', 'Passport': '🛂', 'Other': '📎' };
+    $('mainBtns').innerHTML = main.map(function (t) { return '<button class="gold" onclick="choose(\'' + t + '\')">' + icons[t] + ' ' + (t === 'Signed offer' ? 'Offer' : t) + '</button>'; }).join('');
+    $('moreBtns').innerHTML = types.filter(function (t) { return t.btn && main.indexOf(t.type) < 0; })
+      .map(function (t) { return '<button class="light" onclick="choose(\'' + esc(t.type).replace(/'/g, "\\'") + '\')">' + (icons[t.type] || '📎') + ' ' + esc(t.type) + '</button>'; }).join('');
+    $('docs').textContent = 'Loading…'; show('person'); msg('', true);
+    run().withSuccessHandler(function (d) {
+      $('docs').innerHTML = d.length ? d.map(function (x) { return '<div class="doc"><a href="' + esc(x.url) + '" target="_blank">' + esc(x.type) + '</a><span>' + esc(x.date) + '</span></div>'; }).join('')
+                                     : 'Nothing saved yet.';
+      var ph = d.filter(function (x) { return x.thumb; })[0];
+      if (ph) { $('pphoto').src = ph.thumb; $('pphoto').classList.remove('hide'); }
+    }).docsOf(token, p[0]);
+  }
+  function back() { assign = null; $('assignBanner').classList.add('hide'); show('search'); $('q').focus(); }
+  function choose(t) {
+    leadPick = false; if (TWO[t]) { scanStart(t, 'person'); return; }          // QID / Licence: front, then back → one file
+    curType = t; appendMode = false;
+    askSource(t, function () { pickFile(t, true); }, function () { pickFile(t, false); });
+  }
+  /** 📷 camera (one picture) or 📁 gallery / files (several, PDF too) */
+  function pickFile(t, cam) {
+    var fi = $('fileIn'); fi.value = '';
+    if (cam) { fi.multiple = false; fi.accept = 'image/*'; fi.setAttribute('capture', 'environment'); }
+    else { fi.multiple = t !== 'Photo' && t !== 'Signed offer'; fi.accept = t === 'Photo' ? 'image/*' : 'image/*,application/pdf,.doc,.docx'; fi.removeAttribute('capture'); }
+    fi.click();
+  }
+  /** small sheet: Take photo / Choose file */
+  function askSource(t, onCam, onFile) {
+    var b = $('srcBox');
+    if (!b) {
+      b = document.createElement('div'); b.id = 'srcBox';
+      b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;background:#fff;padding:14px 14px 18px;box-shadow:0 -4px 16px rgba(0,0,0,.25);z-index:60;border-radius:14px 14px 0 0';
+      b.innerHTML = '<div class="meta" id="srcTitle" style="margin-bottom:8px"></div><button class="gold" id="srcCam">📷 Take photo</button><button class="light" id="srcFile">📁 Choose file / gallery</button><button class="light" onclick="srcClose()">Cancel</button>';
+      document.body.appendChild(b);
+    }
+    $('srcTitle').textContent = (ICON[t] || '📎') + ' ' + t;
+    $('srcCam').onclick = function () { srcClose(); onCam(); };
+    $('srcFile').onclick = function () { srcClose(); onFile(); };
+    b.style.display = 'block';
+  }
+  function srcClose() { var b = $('srcBox'); if (b) b.style.display = 'none'; }
+  var appendMode = false;
+  function addPage() { appendMode = true; askSource(curType, function () { pickFile(curType, true); }, function () { pickFile(curType, false); }); }
+  $('fileIn').addEventListener('change', function () {
+    var files = Array.prototype.slice.call(this.files || []); if (!files.length) return;
+    if (leadPick) { leadFiles(files); return; }
+    if (!appendMode) { queue = []; $('prevBody').innerHTML = ''; }
+    appendMode = false;
+    $('prevTitle').textContent = curType + ' – ' + (queue.length + files.length) + ' file(s) for ' + sel[0] + ' ' + sel[1];
+    $('addPgBtn').classList.toggle('hide', curType === 'Photo' || curType === 'Signed offer');
+    msg('Preparing…', true);
+    var left = files.length;
+    files.forEach(function (f) {
+      prep(f, curType === 'Photo' ? 900 : 1800, function (item) {
+        queue.push(item);
+        $('prevBody').insertAdjacentHTML('beforeend', item.mime.indexOf('image/') === 0 ? '<img src="data:' + item.mime + ';base64,' + item.b64 + '">' : '<div class="meta">📄 ' + esc(item.name) + ' (' + Math.round(item.b64.length * 0.75 / 1024) + ' KB)</div>');
+        if (--left === 0) { $('prevBox').classList.remove('hide'); msg('Check, then Upload.', true); }
+      });
+    });
+  });
+  /** Images are made smaller on the phone (faster upload). Other files go as they are. */
+  function prep(f, max, done) {
+    if (f.type.indexOf('image/') === 0) {
+      var img = new Image(), url = URL.createObjectURL(f);
+      img.onload = function () {
+        var k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        done({ name: f.name.replace(/\.[^.]+$/, '') + '.jpg', mime: 'image/jpeg', b64: c.toDataURL('image/jpeg', 0.85).split(',')[1] }); URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    } else {
+      if (f.size > 20 * 1024 * 1024) { msg(f.name + ' is bigger than 20 MB – too big.', false); return; }
+      var r = new FileReader(); r.onload = function () { done({ name: f.name, mime: f.type || 'application/pdf', b64: String(r.result).split(',')[1] }); }; r.readAsDataURL(f);
+    }
+  }
+  function cancelPrev() { queue = []; $('prevBox').classList.add('hide'); $('prevBody').innerHTML = ''; }
+  function upload() {
+    if (!sel || !queue.length) return;
+    $('upBtn').disabled = true; var total = queue.length, done = 0, item;
+    var next = function () {
+      item = queue.shift(); if (!item) { $('upBtn').disabled = false; cancelPrev(); pick(staff.indexOf(sel)); msg('✓ ' + done + ' of ' + total + ' saved.', true); return; }
+      msg('Uploading ' + (done + 1) + ' of ' + total + '…', true);
+      google.script.run.withSuccessHandler(function (r) { done++; if (r.photo) sel[7] = 1; next(); })
+        .withFailureHandler(function (e) { $('upBtn').disabled = false; fail(e); }).docsUpload(token, sel[0], curType, item.b64, item.mime, item.name);
+    };
+    next();
+  }
+
+  /* ---------- scanner: front, then back, joined into one picture ---------- */
+  var TWO = { 'QID': 1, 'Licence': 1, 'Health card': 1 }, scan = null, ICON = { 'QID': '🪪', 'Passport': '🛂', 'Licence': '🚗', 'CV': '📑', 'Photo': '📷', 'Other': '📎' };
+  function scanStart(t, target) {
+    scan = { type: t, target: target, imgs: [] };
+    $('scanStep').textContent = (ICON[t] || '📎') + ' ' + t + (TWO[t] ? ' – take a photo of the FRONT side' : (t === 'Passport' ? ' – photo page' : ''));
+    $('scanPrev').innerHTML = ''; $('scanBtns').innerHTML = '<button class="gold" onclick="camera()">📷 Take photo</button>'; $('scanBox').classList.remove('hide');
+    $(target === 'lead' ? 'leadItems' : 'mainBtns').insertAdjacentElement(target === 'lead' ? 'afterend' : 'beforebegin', $('scanBox'));
+    camera();
+  }
+  function camera() {
+    var t = scan ? scan.type : '';
+    askSource(t, function () { var c = $('camIn'); c.value = ''; c.setAttribute('capture', 'environment'); c.click(); },
+                 function () { var c = $('camIn'); c.value = ''; c.removeAttribute('capture'); c.click(); });
+  }
+  function scanCancel() { scan = null; $('scanBox').classList.add('hide'); }
+  $('camIn').addEventListener('change', function () {
+    var f = this.files && this.files[0]; if (!f || !scan) return;
+    var img = new Image(); img.onload = function () { edOpen(img); URL.revokeObjectURL(img.src); };
+    img.src = URL.createObjectURL(f);
+  });
+  function scanRetake() { scanStart(scan.type, scan.target); }
+
+  /* ---------- quick crop + rotate for each side ---------- */
+  var ed = null;
+  function side() { return TWO[scan.type] ? (scan.imgs.length ? 'BACK' : 'FRONT') : scan.type; }
+  function edOpen(img) {
+    var k = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    ed = { c: c, box: { x: .05, y: .05, w: .9, h: .9 } }; edDraw();
+    $('scanStep').textContent = (ICON[scan.type] || '') + ' ' + scan.type + (TWO[scan.type] ? ' – ' + side() : '') + ': drag the corners to crop';
+    $('scanBtns').innerHTML = '<button class="light" onclick="edRotate()">↻ Rotate</button><button class="light" onclick="camera()">↺ Retake</button><button class="gold" onclick="edDone()">✓ Done</button>';
+  }
+  function edDraw() {
+    $('scanPrev').innerHTML = '<div class="ed" id="ed"><img src="' + ed.c.toDataURL('image/jpeg', .8) + '"><div class="cbox" id="cbox">' +
+      '<i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>';
+    edBox(); edBind();
+  }
+  function edBox() { var b = ed.box, s = $('cbox').style; s.left = b.x * 100 + '%'; s.top = b.y * 100 + '%'; s.width = b.w * 100 + '%'; s.height = b.h * 100 + '%'; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function edBind() {
+    var box = $('cbox'), wrap = $('ed');
+    box.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      var h = e.target.getAttribute('data-h') || 'move', r = wrap.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, b = ed.box, M = .1;
+      box.setPointerCapture(e.pointerId);
+      box.onpointermove = function (ev) {
+        var dx = (ev.clientX - x0) / r.width, dy = (ev.clientY - y0) / r.height, n = { x: b.x, y: b.y, w: b.w, h: b.h };
+        if (h === 'move') { n.x = clamp(b.x + dx, 0, 1 - b.w); n.y = clamp(b.y + dy, 0, 1 - b.h); }
+        else {
+          if (h.indexOf('w') >= 0) { n.x = clamp(b.x + dx, 0, b.x + b.w - M); n.w = b.x + b.w - n.x; }
+          if (h.indexOf('e') >= 0) n.w = clamp(b.w + dx, M, 1 - b.x);
+          if (h.indexOf('n') >= 0) { n.y = clamp(b.y + dy, 0, b.y + b.h - M); n.h = b.y + b.h - n.y; }
+          if (h.indexOf('s') >= 0) n.h = clamp(b.h + dy, M, 1 - b.y);
+        }
+        ed.box = n; edBox();
+      };
+      box.onpointerup = box.onpointercancel = function () { box.onpointermove = null; };
+    });
+  }
+  function edRotate() {
+    var c = ed.c, o = document.createElement('canvas'); o.width = c.height; o.height = c.width;
+    var g = o.getContext('2d'); g.translate(o.width, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0);
+    var b = ed.box; ed = { c: o, box: { x: 1 - b.y - b.h, y: b.x, w: b.h, h: b.w } }; edDraw();      // crop box turns with the picture
+  }
+  function edDone() {
+    var c = ed.c, b = ed.box, o = document.createElement('canvas');
+    o.width = Math.round(b.w * c.width); o.height = Math.round(b.h * c.height);
+    o.getContext('2d').drawImage(c, Math.round(b.x * c.width), Math.round(b.y * c.height), o.width, o.height, 0, 0, o.width, o.height);
+    ed = null; scan.imgs.push(o);
+    if (TWO[scan.type] && scan.imgs.length === 1) {
+      $('scanPrev').innerHTML = '<div class="meta">Front ✓</div><img src="' + o.toDataURL('image/jpeg', .7) + '">';
+      $('scanStep').textContent = (ICON[scan.type] || '') + ' ' + scan.type + ' – now turn it over: BACK side';
+      $('scanBtns').innerHTML = '<button class="gold" onclick="camera()">📷 Scan BACK side</button><button class="light" onclick="scanDone()">No back – use front only</button>';
+    } else scanDone();
+  }
+  /** Both sides one under the other in ONE jpg → the script reads them together and knows it is the same person. */
+  function stitch(imgs, max) {
+    var w = Math.min(max, Math.max.apply(null, imgs.map(function (x) { return x.width; }))), gap = imgs.length > 1 ? 30 : 0;
+    var hs = imgs.map(function (x) { return Math.round(x.height * w / x.width); });
+    var c = document.createElement('canvas'); c.width = w; c.height = hs.reduce(function (a, b) { return a + b; }, 0) + gap * (imgs.length - 1);
+    var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    var y = 0; imgs.forEach(function (x, i) { g.drawImage(x, 0, y, w, hs[i]); y += hs[i] + gap; });
+    return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+  }
+  function scanDone() {
+    if (!scan || !scan.imgs.length) return;
+    var item = { type: scan.type, mime: 'image/jpeg', name: scan.type + '.jpg', b64: stitch(scan.imgs, scan.type === 'Photo' ? 900 : 1600), sides: scan.imgs.length };
+    var target = scan.target; scanCancel();
+    if (target === 'lead') { leadList.push(item); drawLead(); msg('', true); }
+    else {                                 // person screen: same preview + Upload as before
+      curType = item.type; queue = [item];
+      $('prevTitle').textContent = item.type + (item.sides > 1 ? ' – front + back' : '') + ' for ' + sel[0] + ' ' + sel[1];
+      $('prevBody').innerHTML = '<img src="data:image/jpeg;base64,' + item.b64 + '">'; $('prevBox').classList.remove('hide'); msg('Check, then Upload.', true);
+    }
+  }
+
+  /* ---------- ➕ new lead ---------- */
+  var leadList = [], leadPick = false;
+  function openLead() {
+    assign = null; leadList = []; drawLead(); ['lmob', 'ljob', 'lname'].forEach(function (i) { $(i).value = ''; });
+    $('leadDone').classList.add('hide'); $('leadBtn').disabled = false; scanCancel(); show('lead'); msg('', true);
+  }
+  function leadAdd(t) {
+    if (t === 'CV' || t === 'Other') {          // CV / other: camera pages or a PDF from the phone
+      curType = t; askSource(t, function () { leadPick = true; pickFile(t, true); }, function () { leadPick = true; pickFile(t, false); }); return;
+    }
+    scanStart(t, 'lead');
+  }
+  function leadFiles(files) {
+    leadPick = false; var left = files.length; msg('Preparing…', true);
+    files.forEach(function (f) { prep(f, 1800, function (item) { item.type = curType; leadList.push(item); if (--left === 0) { drawLead(); msg('', true); } }); });
+  }
+  function drawLead() {
+    $('leadItems').innerHTML = leadList.map(function (x, i) {
+      return '<div class="litem">' + (x.mime.indexOf('image/') === 0 ? '<img src="data:' + x.mime + ';base64,' + x.b64 + '">' : '<img alt="">') +
+        '<div class="nm">' + (ICON[x.type] || '📎') + ' ' + esc(x.type) + (x.sides > 1 ? ' <span class="meta">front + back</span>' : '') + '</div>' +
+        '<button class="light" onclick="leadDel(' + i + ')">✕</button></div>';
+    }).join('');
+  }
+  function leadDel(i) { leadList.splice(i, 1); drawLead(); }
+  function createLead() {
+    if (!leadList.length) { msg('Scan at least one document (QID is best).', false); return; }
+    if (!leadList.some(function (x) { return x.type !== 'Photo'; }) && !$('lname').value.trim()) { msg('Only a photo – scan an ID or type the name.', false); return; }
+    $('leadBtn').disabled = true; msg('Saving the lead… (about 10–20 seconds)', true);
+    google.script.run.withSuccessHandler(function (r) {
+      $('leadBtn').disabled = false;
+      var e = r.entry, k = staff.findIndex(function (x) { return x[0] === e[0]; }); if (k >= 0) staff[k] = e; else staff.unshift(e);
+      leadList = []; drawLead(); ['lmob', 'ljob', 'lname'].forEach(function (i) { $(i).value = ''; });
+      msg(r.msg, true);
+      $('leadDone').innerHTML = '<button class="gold" onclick="pick(' + staff.indexOf(e) + ')">Open ' + esc(e[0]) + ' – ' + esc(e[1]) + '</button>' +
+        '<button class="light" onclick="openLead()">➕ Next candidate</button>';
+      $('leadDone').classList.remove('hide');
+      if (r.later && r.serial) {                 // Gemini reads his documents now – you can already go on
+        $('leadDone').insertAdjacentHTML('beforeend', '<div class="meta" id="gemNote">🤖 Gemini is checking his documents… you can go on.</div>');
+        google.script.run.withSuccessHandler(function (g) {
+          var n = document.getElementById('gemNote'); if (n) n.textContent = g.msg;
+          if (g.name) { var i = staff.findIndex(function (x) { return x[0] === 'C' + r.serial; }); if (i >= 0) staff[i][1] = g.name; }
+        }).withFailureHandler(function () {
+          var n = document.getElementById('gemNote'); if (n) n.textContent = '⏳ Gemini check will run in the background.';
+        }).docsRereadNow(token, r.serial);
+      }
+    }).withFailureHandler(function (e) { $('leadBtn').disabled = false; fail(e); })
+      .docsNewLead(token, leadList.map(function (x) { return { type: x.type, b64: x.b64, mime: x.mime, name: x.name }; }),
+                   { mob: $('lmob').value, job: $('ljob').value, name: $('lname').value });
+  }
+
+  /* ---------- inbox ---------- */
+  function openInbox() {
+    show('inbox'); $('inList').innerHTML = '<div class="meta">Loading…</div>';
+    run().withSuccessHandler(function (d) { pend = d; drawInbox(); setPending(d.length); }).docsInbox(token);
+  }
+  function typeSelect(i, cur) {
+    var opts = types.map(function (t) { return '<option' + (t.type === cur ? ' selected' : '') + '>' + esc(t.type) + '</option>'; }).join('');
+    return '<select id="ty' + i + '">' + opts + '</select>';
+  }
+  function drawInbox() {
+    if (!pend.length) { $('inList').innerHTML = '<div class="meta" style="margin-top:12px">Nothing waiting. 👍</div>'; return; }
+    $('inList').innerHTML = pend.map(function (x, i) {
+      var sug = (x.sug || []).map(function (s) { return '<button class="small gold" onclick="assignTo(' + i + ',\'' + esc(s[0]) + '\')">✓ ' + esc(s[0] + ' ' + s[1]) + '</button>'; }).join('');
+      return '<div class="item">' + (x.thumb ? '<img class="thumb" src="' + x.thumb + '">' : '') +
+        '<div class="id"><a href="' + esc(x.url) + '" target="_blank">' + esc(x.name) + '</a></div>' +
+        '<div class="meta">' + (x.from === 'leads' ? 'CV LEADS' : 'HR INBOX') + ' · ' + esc(x.why) + (x.found ? ' · name read: ' + esc(x.found) : '') + '</div><div class="clear"></div>' +
+        typeSelect(i, x.type || 'Other') + sug +
+        '<button class="small light" onclick="assignSearch(' + i + ')">🔎 Choose person</button><button class="small light" onclick="skip(' + i + ')">Skip</button></div>';
+    }).join('');
+  }
+  function assignTo(i, key) {
+    var t = $('ty' + i).value; msg('Saving…', true);
+    run().withSuccessHandler(function (r) { msg(r.msg, true); pend.splice(i, 1); drawInbox(); setPending(pend.length); }).docsAssign(token, pend[i].id, key, t);
+  }
+  function assignSearch(i) {
+    assign = { i: i, type: $('ty' + i).value };
+    $('assignBanner').textContent = 'Choose the person for: ' + pend[i].name + ' (' + assign.type + ')'; $('assignBanner').classList.remove('hide');
+    show('search'); $('q').value = ''; filter(); $('q').focus();
+  }
+  function doAssign(p) {
+    var a = assign; assign = null; $('assignBanner').classList.add('hide'); show('inbox'); msg('Saving…', true);
+    run().withSuccessHandler(function (r) { msg(r.msg, true); pend.splice(a.i, 1); drawInbox(); setPending(pend.length); }).docsAssign(token, pend[a.i].id, p[0], a.type);
+  }
+  function skip(i) { run().withSuccessHandler(function (r) { msg(r.msg, true); pend.splice(i, 1); drawInbox(); setPending(pend.length); }).docsSkip(token, pend[i].id); }
+  function sortNow() {
+    msg('Sorting… (a few seconds per file)', true);
+    run().withSuccessHandler(function (r) { msg(r.text, true); openInbox(); }).docsSortNow(token);
+  }
+
+  $('q').addEventListener('input', filter);
+  $('p').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+  (function start() {
+    var c = cacheGet();
+    if (token && c) { applyList(c.d); if (Date.now() - c.t > 12 * 3600000) loadList(true); }
+    else if (token) loadList();
+    else if (devKey) {
+      msg('Reconnecting…', true);
+      google.script.run.withSuccessHandler(function (t) { token = t; lsSet('hncDocToken', t); if (c) { applyList(c.d); if (Date.now() - c.t > 12 * 3600000) loadList(true); } else loadList(); })
+        .withFailureHandler(function () { devKey = ''; lsSet('hncDevKey', ''); show('login'); msg('', true); }).apiResume(devKey);
+    }
+  })();
+</script>
+<div id="recentBox" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:50" onclick="if(event.target===this)this.style.display='none'">
+  <div style="background:#fff;margin:40px 10px;border-radius:10px;max-height:80vh;overflow:auto;padding:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>🕘 Recent activity</b><span><button onclick="openRecent()">↻</button> <button onclick="document.getElementById('recentBox').style.display='none'">✕</button></span></div>
+    <div id="recentList" style="font-size:13px;margin-top:8px">Loading…</div>
+  </div>
+</div>
+<script>
+  function recEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function openRecent() {
+    var box = document.getElementById('recentBox'), list = document.getElementById('recentList');
+    if (!token) { list.textContent = 'Log in first.'; box.style.display = 'block'; return; }
+    box.style.display = 'block'; list.textContent = 'Loading…';
+    google.script.run.withSuccessHandler(function (l) {
+      list.innerHTML = l.length ? l.map(function (x) {
+        var c = x.res.charAt(0) === '✗' ? '#C62828' : (x.res.charAt(0) === '⚠' ? '#B26A00' : '#2E7D32');
+        return '<div style="border-bottom:1px solid #eee;padding:6px 0"><b style="color:' + c + '">' + recEsc(x.res) + '</b> <small style="color:#777">' +
+               recEsc(x.t) + ' · ' + recEsc(x.job) + '</small><br>' + recEsc(x.text) + '</div>';
+      }).join('') : 'Nothing yet.';
+    }).withFailureHandler(function (e) { list.textContent = e.message || String(e); }).actRecent(token);
+  }
+</script>
+
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
