@@ -1,6 +1,6 @@
 {
-  "name": "HNC Upload",
-  "short_name": "HNC Upload",
+  "name": "HNC HR – Staff & Documents",
+  "short_name": "HNC HR",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
