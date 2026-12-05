@@ -62,16 +62,28 @@
   .litem { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px; margin: 6px 0; }
   .litem img { width: 70px; height: 70px; object-fit: cover; border-radius: 6px; background: #eee; }
   .litem .nm { flex: 1; } .litem button { width: auto; margin: 0; padding: 8px 12px; }
+  .cnt { font-size: 13px; margin: 8px 2px 2px; color: var(--char); } .cnt b { font-weight: 700; }
+  .cnt span { display: inline-block; margin-right: 8px; white-space: nowrap; }
+  .contact { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .contact a { text-decoration: none; font-size: 14px; font-weight: 700; padding: 7px 12px; border-radius: 8px; color: #fff; }
+  .contact a.call { background: #1565C0; } .contact a.wa { background: #25A244; } .contact .nomob { font-size: 12px; color: #C62828; }
+  .pf h4 { font-family: Poppins, Arial, sans-serif; font-size: 13px; margin: 14px 0 4px; color: var(--grey); border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+  .pf .kv { display: flex; font-size: 13px; padding: 3px 0; } .pf .kv span:first-child { color: var(--grey); width: 44%; flex: none; }
+  .pf .kv span:last-child { font-weight: 600; word-break: break-word; }
+  .pf .ev { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin: 4px 0; font-size: 13px; }
+  .pf .ev b { display: block; font-size: 12px; color: var(--char); }
+  .pf .note { background: #FFF8E1; border-left: 4px solid var(--gold); }
+  textarea { width: 100%; min-height: 80px; padding: 10px; font-size: 15px; border: 2px solid var(--gold); border-radius: 8px; font-family: inherit; }
   input[type=tel] { width: 100%; padding: 13px 12px; font-size: 16px; border: 2px solid var(--gold); border-radius: 8px; margin: 6px 0; background: #fff; }
 </style>
 </head>
 <body>
-<header><span>HNC · Documents</span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button></span></header>
+<header><span>HNC · Documents</span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
 <div id="ageLine" style="font-size:11px;color:#777;text-align:right;padding:2px 12px"></div>
 <main>
   <section id="login">
-    <input type="text" id="u" placeholder="Username" autocapitalize="off" autocomplete="username">
-    <input type="password" id="p" placeholder="Password" inputmode="numeric" autocomplete="current-password">
+    <input type="text" id="u" placeholder="Mobile number (or admin username)" autocapitalize="off" autocomplete="username" inputmode="text">
+    <input type="password" id="p" placeholder="4-digit PIN (or admin password)" inputmode="numeric" autocomplete="current-password">
     <label style="display:block;margin:6px 0;font-size:14px"><input type="checkbox" id="remember" checked style="width:auto"> Remember this phone (90 days)</label>
     <button onclick="doLogin()">Log in</button>
   </section>
@@ -87,8 +99,15 @@
   <section id="person" class="hide">
     <div class="card">
       <img id="pphoto" alt="">
-      <div><div class="id" id="pid"></div><div class="nm" id="pname"></div><div class="meta" id="pmeta"></div></div>
+      <div style="flex:1"><div class="id" id="pid"></div><div class="nm" id="pname"></div><div class="meta" id="pmeta"></div><div class="contact" id="pcontact"></div></div>
     </div>
+    <div class="row2 hide" id="staffBtns"><button class="light" onclick="loadProfile()">👤 Load profile</button><button class="light" onclick="noteOpen()">📝 Add note</button></div>
+    <div id="noteBox" class="prev hide">
+      <div class="meta" id="noteFor"></div>
+      <textarea id="noteTxt" placeholder="Write the note…"></textarea>
+      <div class="row2"><button class="light" onclick="noteClose()">Cancel</button><button class="gold" id="noteBtn" onclick="noteSave()">💾 Save note</button></div>
+    </div>
+    <div id="profBox" class="pf hide"></div>
     <div class="grid big" id="mainBtns"></div>
     <h3>More</h3>
     <div class="grid" id="moreBtns"></div>
@@ -199,7 +218,8 @@
   function applyList(d, quiet) {
     staff = d.list; types = d.types; setPending(d.pending);
     $('jobList').innerHTML = (d.jobs || []).map(function (j) { return '<option value="' + esc(j) + '">'; }).join('');
-    if (!quiet) { msg(staff.length + ' people ready.', true); show('search'); filter(); $('q').focus(); } else filter();
+    if (d.me) lsSet('hncMe', d.me);
+    if (!quiet) { msg(staff.length + ' people ready.' + (d.me ? ' Logged in: ' + d.me : ''), true); show('search'); filter(); $('q').focus(); } else filter();
     showAge();
   }
   function loadList(quiet) {
@@ -221,7 +241,11 @@
 
   /* ---------- search: every word must match somewhere ---------- */
   function norm(w) { var s = String(w).toUpperCase().replace(/-/g, '').replace(/HNC/g, ''); var m = /^TR0*(\d+)$/.exec(s); return (m ? 'TR' + m[1] : s).toLowerCase(); }
-  function hay(p) { return (p[0] + ' ' + norm(p[0]) + ' ' + p[1] + ' ' + p[2] + ' ' + p[3] + ' ' + p[5] + ' ' + String(p[5]).replace(/\D/g, '') + ' ' + p[6] + ' ' + norm(p[6])).toLowerCase(); }
+  function hay(p) { return (p[0] + ' ' + norm(p[0]) + ' ' + p[1] + ' ' + p[2] + ' ' + p[3] + ' ' + p[5] + ' ' + String(p[5]).replace(/\D/g, '') + ' ' + p[6] + ' ' + norm(p[6]) +
+                            ' ' + p[4] + ' ' + (ST_WORDS[stCls(p)] || '')).toLowerCase(); }
+  /** extra search words per status group: "afl active office", "kharthiyat vacation", "left" = resigned / terminated / exit / absconding */
+  var ST_WORDS = { act: 'active', vac: 'vacation leave', left: 'left exit', abs: 'absconding left', chk: 'check', cand: 'candidate lead' };
+  var ST_LABEL = { act: 'Active', vac: 'Vacation', chk: 'Check exit', cand: 'Candidates', abs: 'Absconding', left: 'Left', '': 'Other' };
   /** status → colour group: act / vac / left / abs / chk / cand / '' */
   function stCls(p) {
     var t = String(p[4] || '').toUpperCase();
@@ -239,18 +263,22 @@
     $('liveBtn').classList.toggle('hide', !words.length);
     if (!words.length) { $('list').innerHTML = '<div class="meta">Type part of a name, ID, branch or mobile.</div>'; return; }
     var hits = [];
-    for (var i = 0; i < staff.length && hits.length < 120; i++) {
+    for (var i = 0; i < staff.length; i++) {
       var p = staff[i], s = p._h || (p._h = hay(p));
       if (words.every(function (w) { return s.indexOf(w) >= 0 || s.indexOf(norm(w)) >= 0; })) hits.push(i);
     }
     hits.sort(function (a, b) { return ST_ORDER[stCls(staff[a])] - ST_ORDER[stCls(staff[b])] || a - b; });   // left staff at the bottom
+    var cnt = {}; hits.forEach(function (i) { var c = stCls(staff[i]); cnt[c] = (cnt[c] || 0) + 1; });
+    if (hits.length) h += '<div class="cnt"><span><b>' + hits.length + ' found</b></span>' + ['act', 'vac', 'chk', 'cand', 'abs', 'left', ''].filter(function (c) { return cnt[c]; })
+      .map(function (c) { return '<span>' + (c ? '<span class="badge b-' + c + '" style="margin:0 3px 0 0">' + ST_LABEL[c] + '</span>' : ST_LABEL[c] + ' ') + cnt[c] + '</span>'; }).join('') +
+      (hits.length > 40 ? '<span class="meta">· first 40 shown</span>' : '') + '</div>';
     hits.slice(0, 40).forEach(function (i) {
       var p = staff[i], c = stCls(p);
-      h += '<div class="item' + (c ? ' st-' + c : '') + '" onclick="pick(' + i + ')"><div class="id">' + esc(p[0]) + (p[7] ? ' · 📷' : '') +
+      h += '<div class="item' + (c ? ' st-' + c : '') + '" onclick="pick(' + i + ')"><div class="id">' + esc(p[0]) + (p[7] ? ' · 📷' : '') + (p[5] ? ' · 📞' : ' · 📵') +
            (p[4] && c ? '<span class="badge b-' + c + '">' + esc(c === 'cand' ? String(p[4]).replace(/^Candidate\s*·\s*/i, '') || 'Candidate' : p[4]) + '</span>' : '') +
            '</div><div class="nm">' + esc(p[1]) + '</div><div class="meta">' + esc([p[2], p[3], c ? '' : p[4]].filter(Boolean).join(' · ')) + '</div></div>'; n++;
     });
-    $('list').innerHTML = h || '<div class="meta">No match in the list.</div>';
+    $('list').innerHTML = hits.length ? h : '<div class="meta">No match in the list.</div>';
   }
   function live() {
     msg('Searching the newest rows…', true);
@@ -267,6 +295,11 @@
     sel = p; cancelPrev();
     $('pid').textContent = p[0] + (p[8] ? ' · candidate' : ''); $('pname').textContent = p[1];
     $('pmeta').textContent = [p[2], p[3], p[4]].filter(Boolean).join(' · ');
+    var ph = waNum(p[5]);
+    $('pcontact').innerHTML = ph ? '<a class="call" href="tel:+' + ph + '">📞 Call</a><a class="wa" href="https://api.whatsapp.com/send?phone=' + ph + '" target="_blank">💬 WhatsApp</a>' +
+                                   '<span class="meta" style="align-self:center">+' + esc(ph) + '</span>'
+                                 : '<span class="nomob">📵 No mobile in STAFF MASTER</span>';
+    $('staffBtns').classList.toggle('hide', !!p[8]); $('profBox').classList.add('hide'); $('profBox').innerHTML = ''; noteClose();
     var pc = document.querySelector('#person .card') || $('pname').closest('.card'); if (pc) pc.className = 'card' + (stCls(p) && stCls(p) !== 'cand' ? ' st-' + stCls(p) : '');
     $('pphoto').src = ''; $('pphoto').classList.add('hide');
     var main = ['Photo', 'Signed offer', 'CV'], icons = { 'Photo': '📷', 'Signed offer': '📄', 'CV': '📑', 'QID': '🪪', 'Licence': '🚗', 'Passport': '🛂', 'Other': '📎' };
@@ -503,6 +536,51 @@
     }).withFailureHandler(function (e) { $('leadBtn').disabled = false; fail(e); })
       .docsNewLead(token, leadList.map(function (x) { return { type: x.type, b64: x.b64, mime: x.mime, name: x.name }; }),
                    { mob: $('lmob').value, job: $('ljob').value, name: $('lname').value });
+  }
+
+  /* ---------- contact, profile, notes ---------- */
+  /** WhatsApp / call number: 8 digits = Qatar (974), 10 digits starting 6-9 = India (91), else as typed */
+  function waNum(v) {
+    var d = String(v || '').split(/[\/,;]/)[0].replace(/\D/g, '').replace(/^00/, '');
+    if (!d) return '';
+    if (d.length === 8) return '974' + d;
+    if (d.length === 10 && /^[6-9]/.test(d)) return '91' + d;
+    return d;
+  }
+  function loadProfile() {
+    if (!sel) return; var key = sel[0];
+    $('profBox').innerHTML = '<div class="meta">Loading profile…</div>'; $('profBox').classList.remove('hide');
+    run().withSuccessHandler(function (r) { if (sel && sel[0] === key) drawProfile(r); }).docsProfile(token, key);
+  }
+  function kv(a) { return a.map(function (x) { return '<div class="kv"><span>' + esc(x[0]) + '</span><span>' + esc(x[1]) + '</span></div>'; }).join(''); }
+  function drawProfile(r) {
+    var h = '';
+    r.sections.forEach(function (s) { if (s.rows.length) h += '<h4>' + esc(s.title) + '</h4>' + kv(s.rows); });
+    h += '<h4>📝 Notes (' + r.notes.length + ')</h4>' + (r.notes.length ? r.notes.map(function (n) {
+      return '<div class="ev note"><b>' + esc(n.date) + ' · ' + esc(n.by) + '</b>' + esc(n.text) + '</div>'; }).join('') : '<div class="meta">No notes yet.</div>');
+    r.logs.forEach(function (l) {
+      h += '<h4>' + esc(l.title) + ' (' + l.total + ')</h4>' + (l.rows.length ? l.rows.map(function (e) {
+        return '<div class="ev"><b>' + esc(e.date) + '</b>' + esc(e.text) + '</div>'; }).join('') : '<div class="meta">–</div>');
+    });
+    if (!r.salary) h += '<div class="meta" style="margin-top:10px">Salary is hidden for your login.</div>';
+    h += '<button class="light" onclick="$(\'profBox\').classList.add(\'hide\')">Hide profile</button>';
+    $('profBox').innerHTML = h;
+  }
+  function noteOpen() { if (!sel) return; $('noteFor').textContent = 'Note about ' + sel[0] + ' – ' + sel[1]; $('noteTxt').value = ''; $('noteBox').classList.remove('hide'); $('noteTxt').focus(); }
+  function noteClose() { $('noteBox').classList.add('hide'); }
+  function noteSave() {
+    var t = $('noteTxt').value.trim(); if (!t) { msg('Write the note first.', false); return; }
+    $('noteBtn').disabled = true; msg('Saving note…', true);
+    google.script.run.withSuccessHandler(function (r) {
+      $('noteBtn').disabled = false; noteClose(); msg(r.msg, true);
+      if (!$('profBox').classList.contains('hide')) loadProfile();
+    }).withFailureHandler(function (e) { $('noteBtn').disabled = false; fail(e); }).docsAddNote(token, sel[0], t);
+  }
+  function logout() {
+    if (!confirm('Log out from this phone?')) return;
+    var k = devKey; devKey = ''; token = ''; lsSet('hncDevKey', ''); lsSet('hncDocToken', ''); lsSet('hncListCache', '');
+    if (k) google.script.run.withSuccessHandler(function () {}).withFailureHandler(function () {}).apiForget(k);
+    $('ageLine').textContent = ''; show('login'); msg('Logged out.', true);
   }
 
   /* ---------- inbox ---------- */
