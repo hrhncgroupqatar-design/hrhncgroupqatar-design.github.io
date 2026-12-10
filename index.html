@@ -77,10 +77,23 @@
   .pf .note { background: #FFF8E1; border-left: 4px solid var(--gold); }
   textarea { width: 100%; min-height: 80px; padding: 10px; font-size: 15px; border: 2px solid var(--gold); border-radius: 8px; font-family: inherit; }
   input[type=tel] { width: 100%; padding: 13px 12px; font-size: 16px; border: 2px solid var(--gold); border-radius: 8px; margin: 6px 0; background: #fff; }
+  /* 💼 settlements (10-12) */
+  .stg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+  .stg label { font-size: 12px; color: var(--grey); display: block; margin-top: 4px; }
+  .stg input, .stg select, #st_kind, #st_reason { width: 100%; padding: 9px 8px; font-size: 15px; border: 1px solid var(--line); border-radius: 6px; background: #fff; margin: 2px 0; box-sizing: border-box; }
+  .stg input.chg { border: 2px solid var(--gold); background: #FFF8E1; }
+  .sth { font-family: Poppins, Arial, sans-serif; font-size: 14px; margin: 14px 0 4px; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+  .stsum { background: #fff; border: 2px solid var(--gold); border-radius: 8px; padding: 8px 10px; margin: 10px 0; font-size: 14px; }
+  .stsum div { display: flex; justify-content: space-between; padding: 2px 0; } .stsum .net { font-weight: 700; font-size: 16px; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+  .stit { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 6px 0; font-size: 14px; cursor: pointer; }
+  .stit b { display: block; } .stit small { color: var(--grey); }
+  .sthint button { width: auto; margin: 3px 4px 3px 0; padding: 6px 10px; font-size: 13px; }
+  .stded { display: grid; grid-template-columns: 2fr 1fr; gap: 4px 8px; }
+  .stded input { width: 100%; padding: 8px; font-size: 14px; border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; }
 </style>
 </head>
 <body>
-<header><span>HNC HR</span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
+<header><span>HNC HR</span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button id="stBtn" class="hide" onclick="stHome()" title="Settlements">💼</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
 <div id="ageLine" style="font-size:11px;color:#777;text-align:right;padding:2px 12px"></div>
 <main>
   <section id="login">
@@ -103,7 +116,7 @@
       <img id="pphoto" alt="">
       <div style="flex:1"><div class="id" id="pid"></div><div class="nm" id="pname"></div><div class="meta" id="pmeta"></div><div class="contact" id="pcontact"></div></div>
     </div>
-    <div class="row2 hide" id="staffBtns"><button class="light" onclick="loadProfile()">👤 Load profile</button><button class="light" onclick="noteOpen()">📝 Add note</button></div>
+    <div class="row2 hide" id="staffBtns"><button class="light" onclick="loadProfile()">👤 Load profile</button><button class="light" onclick="noteOpen()">📝 Add note</button><button class="light hide" id="stStaffBtn" onclick="stOpenStaff()">💼 Settlement</button></div>
     <div id="noteBox" class="prev hide">
       <div class="meta" id="noteFor"></div>
       <textarea id="noteTxt" placeholder="Write the note…"></textarea>
@@ -124,6 +137,30 @@
     <h3>Saved documents</h3>
     <div id="docs" class="meta">…</div>
     <button class="light" onclick="back()">← Back to search</button>
+  </section>
+
+  <section id="settle" class="hide">
+    <div id="stHomeBox">
+      <div class="step">💼 Settlements</div>
+      <div class="meta">New one: search the staff → open him → 💼 Settlement. Or open a draft below.</div>
+      <button class="light" onclick="show('search')">🔍 Search staff</button>
+      <h3>✏️ Drafts (last working day still to enter)</h3><div id="stDrafts" class="meta">…</div>
+      <h3>🕘 Recent</h3><div id="stRecent" class="meta">…</div>
+    </div>
+    <div id="stForm" class="hide">
+      <div class="step" id="stTitle"></div>
+      <div class="meta" id="stSub"></div>
+      <div class="stg"><div><label>Type</label><select id="st_kind" onchange="stUpd()"><option>Vacation</option><option>Exit</option><option>Advance</option><option>Worked wage</option></select></div>
+      <div><label>Reason</label><input id="st_reason" list="stReasons" oninput="stUpd()"><datalist id="stReasons"><option>ANNUAL LEAVE</option><option>EMERGENCY LEAVE</option><option>RESIGNATION</option><option>FINAL EXIT</option><option>TERMINATION</option><option>CONTRACT END</option><option>COMPANY CHANGE CANCELLED</option></datalist></div></div>
+      <div id="stFields"></div>
+      <h4 class="sth">Deductions</h4>
+      <div class="sthint" id="stHints"></div>
+      <div class="stded" id="stDed"></div>
+      <div class="stsum" id="stSum"></div>
+      <div class="row2"><button class="light" id="stSaveBtn" onclick="stSave('draft')">💾 Save draft</button><button class="gold" id="stPdfBtn" onclick="stSave('pdf')">📄 Make PDF</button></div>
+      <div id="stPdf" style="margin:8px 0"></div>
+      <button class="light" onclick="stHome()">← Settlements</button>
+    </div>
   </section>
 
   <section id="inbox" class="hide">
@@ -194,7 +231,7 @@
   var token = lsGet('hncDocToken'), devKey = lsGet('hncDevKey'), staff = [], types = [], sel = null, pend = [], assign = null, queue = [], curType = '';
   function $(i) { return document.getElementById(i); }
   function msg(t, ok) { $('msg').textContent = t || ''; $('msg').className = ok ? 'ok' : 'err'; }
-  function show(id) { ['login', 'search', 'person', 'inbox', 'lead'].forEach(function (s) { $(s).classList.toggle('hide', s !== id); }); window.scrollTo(0, 0); }
+  function show(id) { ['login', 'search', 'person', 'inbox', 'lead', 'settle'].forEach(function (s) { $(s).classList.toggle('hide', s !== id); }); window.scrollTo(0, 0); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function fail(e) {
     var m = e.message || String(e);
@@ -222,7 +259,7 @@
     $('jobList').innerHTML = (d.jobs || []).map(function (j) { return '<option value="' + esc(j) + '">'; }).join('');
     if (d.me) lsSet('hncMe', d.me);
     if (!quiet) { msg(staff.length + ' people ready.' + (d.me ? ' Logged in: ' + d.me : ''), true); show('search'); filter(); $('q').focus(); } else filter();
-    showAge();
+    showAge(); stBoot();
   }
   function loadList(quiet) {
     if (!quiet) msg('Loading…', true);
@@ -656,6 +693,112 @@
                recEsc(x.t) + ' · ' + recEsc(x.job) + '</small><br>' + recEsc(x.text) + '</div>';
       }).join('') : 'Nothing yet.';
     }).withFailureHandler(function (e) { list.textContent = e.message || String(e); }).actRecent(token);
+  }
+  /* ---------- 💼 settlements (10-12, Mr. Shakil) ---------- */
+  var ST = { ok: false, booted: false, init: null, rec: null, orig: {}, autoDays: true };
+  var ST_FIELDS = [
+    ['Details – a change here is saved to STAFF MASTER and noted', [['name', 'Name (English)', 'text'], ['nameAr', 'Name (Arabic)', 'text', 'rtl'], ['qid', 'QID no', 'text'], ['passport', 'Passport no', 'text'],
+      ['nationality', 'Nationality', 'nat'], ['company', 'Company', 'comp'], ['position', 'Position', 'text'], ['branch', 'Branch', 'text'], ['doj', 'Date of joining', 'date'], ['dob', 'Date of birth', 'date'], ['qidExp', 'QID expiry', 'date']]],
+    ['Dates', [['lwd', 'Last working day', 'date'], ['salaryDays', 'Days to pay this month', 'number'], ['returnDate', 'Return date (vacation)', 'date']]],
+    ['Money (QR)', [['basic', 'Basic / month', 'number'], ['allowance', 'Allowance / month', 'number'], ['pending', 'Pending salary', 'number'], ['pendingFor', 'Pending for (month)', 'text'],
+      ['otHours', 'Overtime hours', 'number'], ['otRate', 'Overtime rate / hour', 'number'], ['leaveDays', 'Leave salary days', 'number'], ['leaveSalary', 'Leave salary (empty = days × basic ÷ 30)', 'number'],
+      ['charity', 'Charity / other', 'number'], ['indemnity', 'Indemnity (advance paper)', 'number']]]];
+  function stBoot() {
+    if (ST.booted || !token) return; ST.booted = true;
+    google.script.run.withSuccessHandler(function (d) {
+      if (!d || !d.ok) return; ST.ok = true; ST.init = d; $('stBtn').classList.remove('hide'); var b = $('stStaffBtn'); if (b) b.classList.remove('hide');
+    }).withFailureHandler(function () { ST.booted = false; }).docsStInit(token);
+  }
+  function stItem(x) {
+    return '<div class="stit" onclick="stOpen(\'' + esc(x.serial) + '\')"><b>' + esc(x.serial) + ' · ' + esc(x.kind) + ' · ' + esc(x.status) + '</b>' + esc(x.staffId) + ' ' + esc(x.name) +
+      '<br><small>' + (x.lwd ? 'Last day ' + esc(x.lwd) + ' · ' : '') + 'by ' + esc(x.by) + (x.pdf ? ' · 📄 PDF' : '') + '</small></div>';
+  }
+  function stHome() {
+    show('settle'); $('stForm').classList.add('hide'); $('stHomeBox').classList.remove('hide'); $('stDrafts').textContent = 'Loading…'; $('stRecent').textContent = '';
+    run().withSuccessHandler(function (d) {
+      if (!d.ok) { $('stDrafts').textContent = 'Settlements are not switched on for your login.'; return; }
+      ST.init = d; $('stDrafts').innerHTML = d.drafts.length ? d.drafts.map(stItem).join('') : 'No drafts.';
+      $('stRecent').innerHTML = d.recent.length ? d.recent.map(stItem).join('') : 'Nothing yet.';
+    }).docsStInit(token);
+  }
+  function stOpenStaff() {
+    if (!sel) return; msg('Loading ' + sel[0] + '…', true);
+    run().withSuccessHandler(function (d) { msg(d.draft ? 'Open draft of ' + sel[0] + ' loaded.' : '', true); stEdit(d.rec, d.hints || []); }).docsStStaff(token, sel[0]);
+  }
+  function stOpen(serial) { msg('Loading ' + serial + '…', true); run().withSuccessHandler(function (d) { msg('', true); stEdit(d.rec, []); }).docsStGet(token, serial); }
+  function stBuild() {
+    if ($('stFields').innerHTML) return;
+    var nat = (ST.init && ST.init.nations) || [], comp = (ST.init && ST.init.companies) || [];
+    $('stFields').innerHTML = ST_FIELDS.map(function (g) {
+      return '<h4 class="sth">' + esc(g[0]) + '</h4><div class="stg">' + g[1].map(function (f) {
+        var id = 'st_' + f[0], inp;
+        if (f[2] === 'nat' || f[2] === 'comp') inp = '<select id="' + id + '" onchange="stUpd()"><option value=""></option>' + (f[2] === 'nat' ? nat : comp).map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '</select>';
+        else inp = '<input id="' + id + '" type="' + (f[2] === 'number' ? 'number' : f[2] === 'date' ? 'date' : 'text') + '"' + (f[2] === 'number' ? ' inputmode="decimal" step="any"' : '') + (f[3] === 'rtl' ? ' dir="rtl"' : '') + ' oninput="stUpd(\'' + f[0] + '\')">';
+        return '<div id="stw_' + f[0] + '"><label>' + esc(f[1]) + '</label>' + inp + '</div>';
+      }).join('') + '</div>';
+    }).join('');
+    $('stDed').innerHTML = [0, 1, 2, 3].map(function (i) { return '<input id="st_dl' + i + '" placeholder="Deduction for…" oninput="stUpd()"><input id="st_da' + i + '" type="number" step="any" inputmode="decimal" placeholder="Amount" oninput="stUpd()">'; }).join('');
+  }
+  function stEdit(rec, hints) {
+    stBuild(); ST.rec = rec || {}; ST.orig = {}; ST.autoDays = !rec.salaryDays;
+    ['kind', 'reason'].concat([].concat.apply([], ST_FIELDS.map(function (g) { return g[1].map(function (f) { return f[0]; }); }))).forEach(function (k) {
+      var el = $('st_' + k); if (!el) return; var v = rec[k] == null ? '' : String(rec[k]);
+      if (el.tagName === 'SELECT' && v && !Array.prototype.some.call(el.options, function (o) { return o.value === v; })) { var o = document.createElement('option'); o.textContent = v; el.appendChild(o); }
+      el.value = v; ST.orig[k] = v; el.classList.remove('chg');
+    });
+    if (!rec.kind) $('st_kind').value = 'Vacation';
+    var d = rec.deductions || []; [0, 1, 2, 3].forEach(function (i) { $('st_dl' + i).value = d[i] ? d[i].label : ''; $('st_da' + i).value = d[i] ? d[i].amount : ''; });
+    $('stHints').innerHTML = (hints || []).length ? '<div class="meta">From the logs (last 12 months) – tap to add:</div>' + hints.map(function (h, i) { return '<button class="light" onclick="stHint(' + i + ')">+ ' + esc(h.label) + ' · ' + h.amount + '</button>'; }).join('') : '';
+    ST.hints = hints || [];
+    $('stTitle').textContent = (rec.serial ? rec.serial + ' · ' + (rec.status || '') : 'New settlement') + ' – ' + (rec.staffId || '');
+    $('stSub').textContent = rec.name ? rec.name + (rec.salaryNote ? ' · salary in STAFF MASTER: ' + rec.salaryNote : '') : '';
+    $('stPdf').innerHTML = rec.pdf ? '<a href="' + esc(rec.pdf) + '" target="_blank">📄 Open the last PDF</a>' : '';
+    $('stHomeBox').classList.add('hide'); $('stForm').classList.remove('hide'); show('settle'); stUpd();
+  }
+  function stHint(i) { var h = ST.hints[i]; for (var k = 0; k < 4; k++) if (!$('st_dl' + k).value && !$('st_da' + k).value) { $('st_dl' + k).value = h.label; $('st_da' + k).value = h.amount; break; } stUpd(); }
+  function stGet() {
+    var r = { serial: ST.rec.serial || '', kind: $('st_kind').value, reason: $('st_reason').value };
+    ST_FIELDS.forEach(function (g) { g[1].forEach(function (f) { r[f[0]] = $('st_' + f[0]).value; }); });
+    r.deductions = [0, 1, 2, 3].map(function (i) { return { label: $('st_dl' + i).value, amount: $('st_da' + i).value }; }).filter(function (d) { return d.label || d.amount; });
+    return r;
+  }
+  function stN(x) { var n = parseFloat(String(x || '').replace(/,/g, '')); return isNaN(n) ? 0 : n; }
+  function stM(x) { return stN(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function stDt(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+  function stSvc(a, b) {
+    if (!a || !b || b < a) return ''; var e = new Date(b.getFullYear(), b.getMonth(), b.getDate() + 1), y = e.getFullYear() - a.getFullYear(), mo = e.getMonth() - a.getMonth(), d = e.getDate() - a.getDate();
+    if (d < 0) { mo--; d += new Date(e.getFullYear(), e.getMonth(), 0).getDate(); } if (mo < 0) { y--; mo += 12; } return y + ' y ' + mo + ' m ' + d + ' d';
+  }
+  function stUpd(k) {
+    if (k === 'salaryDays') ST.autoDays = !$('st_salaryDays').value;
+    var lwd = stDt($('st_lwd').value);
+    if (k === 'lwd' && ST.autoDays && lwd) $('st_salaryDays').value = lwd.getDate();
+    if (k && ST.orig[k] !== undefined) $('st_' + k).classList.toggle('chg', $('st_' + k).value !== ST.orig[k] && ['name', 'nameAr', 'qid', 'passport', 'nationality', 'company', 'dob', 'basic', 'allowance'].indexOf(k) >= 0);
+    var r = stGet(), kind = r.kind, days = stN(r.salaryDays), b = stN(r.basic), a = stN(r.allowance), cur = (b + a) / 30 * days, ot = stN(r.otHours) * stN(r.otRate);
+    var leave = r.leaveSalary !== '' ? stN(r.leaveSalary) : b / 30 * stN(r.leaveDays), total = cur + stN(r.pending) + ot + leave + stN(r.charity) + stN(r.indemnity);
+    var ded = r.deductions.reduce(function (s, d) { return s + stN(d.amount); }, 0);
+    var papers = kind === 'Worked wage' ? ['Salary table'] : [].concat(b || a || stN(r.pending) ? ['Settlement table', 'Settlement letters'] : [], stN(r.indemnity) ? ['Advance / trust bond'] : []);
+    $('stw_returnDate').style.display = kind === 'Vacation' ? '' : 'none';
+    $('stw_company').style.opacity = kind === 'Worked wage' ? .5 : 1;
+    $('stSum').innerHTML = '<div><span>Total service</span><b>' + (stSvc(stDt(r.doj), lwd) || '–') + '</b></div>' +
+      '<div><span>This month (' + days + ' days)</span><span>' + stM(cur) + '</span></div><div><span>Total EOS</span><span>' + stM(total) + '</span></div>' +
+      '<div><span>Deductions</span><span>' + stM(ded) + '</span></div><div class="net"><span>NET PAYABLE</span><span>' + stM(total - ded) + '</span></div>' +
+      '<div><span>Papers</span><span>' + (papers.length ? papers.join(' + ') : '⚠ nothing yet') + '</span></div>';
+  }
+  function stSave(mode) {
+    var r = stGet();
+    if (mode === 'pdf') {
+      if (r.kind !== 'Advance' && !r.lwd) { msg('Enter the last working day first.', false); $('st_lwd').focus(); return; }
+      if (!confirm('Make the PDF for ' + (ST.rec.staffId || '') + ' ' + r.name + '?\n\nCheck the figures – the PDF goes to his folder.')) return;
+    }
+    $('stSaveBtn').disabled = $('stPdfBtn').disabled = true; msg(mode === 'pdf' ? 'Making the PDF… (about 15 seconds)' : 'Saving…', true);
+    google.script.run.withSuccessHandler(function (res) {
+      $('stSaveBtn').disabled = $('stPdfBtn').disabled = false;
+      ST.rec.serial = res.serial; ST.rec.status = res.status; ST.orig = {}; Array.prototype.forEach.call(document.querySelectorAll('#stForm .chg'), function (x) { x.classList.remove('chg'); });
+      $('stTitle').textContent = res.serial + ' · ' + res.status + ' – ' + (ST.rec.staffId || '');
+      if (res.pdf) { ST.rec.pdf = res.pdf; $('stPdf').innerHTML = '<a class="gold" href="' + esc(res.pdf) + '" target="_blank" style="display:block;text-align:center;padding:12px;border-radius:8px;background:#C9A227;color:#fff;font-weight:700;text-decoration:none">📄 Open / print the PDF</a>'; }
+      msg(res.serial + (mode === 'pdf' ? ' – PDF ready (' + res.papers.join(' + ') + ').' : ' – draft saved.') + ' Net ' + stM(res.net), true);
+    }).withFailureHandler(function (e) { $('stSaveBtn').disabled = $('stPdfBtn').disabled = false; fail(e); }).docsStSave(token, r, mode);
   }
 </script>
 
