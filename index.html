@@ -757,7 +757,7 @@
   }
   function stHint(i) { var h = ST.hints[i]; for (var k = 0; k < 4; k++) if (!$('st_dl' + k).value && !$('st_da' + k).value) { $('st_dl' + k).value = h.label; $('st_da' + k).value = h.amount; break; } stUpd(); }
   function stGet() {
-    var r = { serial: ST.rec.serial || '', kind: $('st_kind').value, reason: $('st_reason').value };
+    var r = { serial: ST.rec.serial || '', staffId: ST.rec.staffId || '', kind: $('st_kind').value, reason: $('st_reason').value };
     ST_FIELDS.forEach(function (g) { g[1].forEach(function (f) { r[f[0]] = $('st_' + f[0]).value; }); });
     r.deductions = [0, 1, 2, 3].map(function (i) { return { label: $('st_dl' + i).value, amount: $('st_da' + i).value }; }).filter(function (d) { return d.label || d.amount; });
     return r;
