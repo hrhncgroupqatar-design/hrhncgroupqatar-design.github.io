@@ -89,6 +89,7 @@
   .stsum { background: #fff; border: 2px solid var(--gold); border-radius: 8px; padding: 8px 10px; margin: 10px 0; font-size: 14px; }
   .stsum div { display: flex; justify-content: space-between; padding: 2px 0; } .stsum .net { font-weight: 700; font-size: 16px; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
   .stsum .pl span:last-child { color: #1E7B34; } .stsum .mi span:last-child { color: #C0392B; } .stsum .sub { font-weight: 700; border-top: 1px dashed var(--line); margin-top: 3px; padding-top: 3px; } .stsum div { gap: 12px; } .stsum div span:last-child { text-align: right; } .stsum .info span { color: #888; } .stsum .adj span { color: #1155CC; font-style: italic; } .stsum .warn { color: #C0392B; font-weight: 700; display: block; padding: 4px 0; }
+  #stUpAct.on { background: #1E7B34; color: #fff; border-color: #1E7B34; }
   .stit.s-act { background: #E8F5E9; border-color: #A5D6A7; } .stit.s-vac { background: #E3F2FD; border-color: #90CAF9; } .stit.s-out { background: #EEEEEE; border-color: #BDBDBD; color: #666; } .stit.s-abs { background: #FDECEA; border-color: #EF9A9A; }
   .stit { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 6px 0; font-size: 14px; cursor: pointer; }
   .stit b { display: block; } .stit small { color: var(--grey); }
@@ -149,7 +150,9 @@
       <div class="step">💼 Settlements</div>
       <div class="meta">New one: search the staff → open him → 💼 Settlement. Or open a draft below.</div>
       <button class="light" onclick="show('search')">🔍 Search staff</button>
-      <h3>✈️ Going on vacation (next 10 days)</h3><div id="stUp" class="meta">…</div>
+      <h3>✈️ Going on vacation</h3>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px"><label style="font-size:13px">Until <input type="date" id="stUpTo" onchange="stUpLoad()" style="width:auto"></label><button class="light" id="stUpAct" onclick="stUpToggle()" style="width:auto;padding:6px 12px">Active only: OFF</button></div>
+      <div id="stUp" class="meta">…</div>
       <h3>✏️ Drafts (last working day still to enter)</h3><div id="stDrafts" class="meta">…</div>
       <h3>🕘 Recent</h3><div id="stRecent" class="meta">…</div>
     </div>
@@ -730,16 +733,27 @@
     show('settle'); $('stForm').classList.add('hide'); $('stHomeBox').classList.remove('hide'); $('stUp').textContent = 'Loading…'; $('stDrafts').textContent = 'Loading…'; $('stRecent').textContent = '';
     run().withSuccessHandler(function (d) {
       if (!d.ok) { $('stDrafts').textContent = 'Settlements are not switched on for your login.'; return; }
-      ST.init = d; $('stUp').innerHTML = (d.upcoming || []).length ? d.upcoming.map(stUpItem).join('') : 'Nobody in STAFF VACATION from 5 days ago to 10 days ahead.';
+      ST.init = d; ST.up = d.upcoming || []; var t10 = new Date(); t10.setDate(t10.getDate() + 10); $('stUpTo').value = t10.getFullYear() + '-' + ('0' + (t10.getMonth() + 1)).slice(-2) + '-' + ('0' + t10.getDate()).slice(-2); stUpShow();
       $('stDrafts').innerHTML = d.drafts.length ? d.drafts.map(stItem).join('') : 'No drafts.';
       $('stRecent').innerHTML = d.recent.length ? d.recent.map(stItem).join('') : 'Nothing yet.';
     }).docsStInit(token);
   }
   // 12-12: STAFF VACATION – starting in the next 10 days (or started in the last 5 without a settlement); tap = new settlement with the dates
+  // 12-12: range filter (default 10 days ahead) + Active only switch (shown on this phone only)
+  function stUpShow() {
+    var L = (ST.up || []).filter(function (x) { return !ST.upAct || /^active/i.test(x.status || ''); });
+    $('stUpAct').textContent = 'Active only: ' + (ST.upAct ? 'ON' : 'OFF'); $('stUpAct').classList.toggle('on', !!ST.upAct);
+    $('stUp').innerHTML = L.length ? L.map(stUpItem).join('') : 'Nobody in this range' + (ST.upAct ? ' who is Active.' : '.');
+  }
+  function stUpToggle() { ST.upAct = !ST.upAct; stUpShow(); }
+  function stUpLoad() {
+    var v = $('stUpTo').value; if (!v) return; $('stUp').textContent = 'Loading…';
+    run().withSuccessHandler(function (L) { ST.up = L || []; stUpShow(); }).docsStUpcoming(token, v);
+  }
   function stUpItem(x) {
     // 12-12: ✏️ / 📄 / ✅ / ⚠ marks in the text; tile colour = STAFF STATUS (green Active · blue On Vacation · red Absconding · grey resigned / exit / other)
     var sc = /^active/i.test(x.status) ? 's-act' : /vacation/i.test(x.status) ? 's-vac' : /abscond/i.test(x.status) ? 's-abs' : x.status ? 's-out' : ''; // 12-12: whole tile coloured by the current STAFF STATUS
-    return '<div class="stit ' + sc + '" onclick="stOpenId(\'' + esc(x.staffId) + '\')"><b>' + esc(x.from) + ' → ' + esc(x.to || '?') + (x.days ? ' · ' + x.days + ' days' : '') + (x.mark ? ' · ' + esc(x.mark) : '') + '</b>' +
+    return '<div class="stit ' + sc + '" onclick="stOpenId(\'' + esc(x.staffId) + '\')"><b>' + esc(x.from) + ' → ' + esc(x.to || '?') + (x.days ? ' · ' + x.days + ' days' : '') + (x.mark ? ' · ' + esc(x.mark) : '') + (/^active/i.test(x.status || '') && x.inDays >= 0 ? ' · <span style="color:#C0392B">' + (x.inDays === 0 ? 'Today' : 'In ' + x.inDays + (x.inDays === 1 ? ' day' : ' days')) + '</span>' : '') + '</b>' +
       esc(x.staffId) + ' ' + esc(x.name) + '<br><small>' + (x.status ? 'Status: ' + esc(x.status) : '') + (x.status && x.branch ? ' · ' : '') + esc(x.branch || '') + '</small></div>';
   }
   function stOpenId(id) { msg('Loading ' + id + '…', true); run().withSuccessHandler(function (d) { msg(d.draft ? 'Open draft of ' + id + ' loaded.' : '', true); stEdit(d.rec, d.hints || []); }).docsStStaff(token, id); }
