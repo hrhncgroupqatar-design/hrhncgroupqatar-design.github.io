@@ -85,7 +85,7 @@
   .sth { font-family: Poppins, Arial, sans-serif; font-size: 14px; margin: 14px 0 4px; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
   .stsum { background: #fff; border: 2px solid var(--gold); border-radius: 8px; padding: 8px 10px; margin: 10px 0; font-size: 14px; }
   .stsum div { display: flex; justify-content: space-between; padding: 2px 0; } .stsum .net { font-weight: 700; font-size: 16px; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
-  .stsum .pl span:last-child { color: #1E7B34; } .stsum .mi span:last-child { color: #C0392B; } .stsum .sub { font-weight: 700; border-top: 1px dashed var(--line); margin-top: 3px; padding-top: 3px; } .stsum div { gap: 12px; } .stsum div span:last-child { text-align: right; } .stsum .warn { color: #C0392B; font-weight: 700; display: block; padding: 4px 0; }
+  .stsum .pl span:last-child { color: #1E7B34; } .stsum .mi span:last-child { color: #C0392B; } .stsum .sub { font-weight: 700; border-top: 1px dashed var(--line); margin-top: 3px; padding-top: 3px; } .stsum div { gap: 12px; } .stsum div span:last-child { text-align: right; } .stsum .info span { color: #888; } .stsum .adj span { color: #1155CC; font-style: italic; } .stsum .warn { color: #C0392B; font-weight: 700; display: block; padding: 4px 0; }
   .stit { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 6px 0; font-size: 14px; cursor: pointer; }
   .stit b { display: block; } .stit small { color: var(--grey); }
   .sthint button { width: auto; margin: 3px 4px 3px 0; padding: 6px 10px; font-size: 13px; }
@@ -151,7 +151,7 @@
     <div id="stForm" class="hide">
       <div class="step" id="stTitle"></div>
       <div class="meta" id="stSub"></div>
-      <div class="stg"><div><label>Type</label><select id="st_kind" onchange="stUpd()"><option>Vacation</option><option>Exit</option><option>Advance</option><option>Worked wage</option></select></div>
+      <div class="stg"><div><label>Type</label><select id="st_kind" onchange="stUpd()"><option>Vacation</option><option>Exit</option><option>Advance / Loan</option><option>Worked wage</option></select></div>
       <div><label>Reason</label><input id="st_reason" list="stReasons" oninput="stUpd()"><datalist id="stReasons"></datalist></div></div>
       <div id="stFields"></div>
       <h4 class="sth">Deductions</h4>
@@ -703,7 +703,8 @@
     ['Dates', [['lwd', 'Last working day', 'date'], ['salaryDays', 'Days to pay this month', 'number'], ['returnDate', 'Return date (vacation)', 'date']]],
     ['Money (QR)', [['basic', 'Basic / month', 'number'], ['allowance', 'Allowance / month', 'number'], ['pending', 'Pending salary', 'number'], ['pendingFor', 'Pending for (month)', 'text'],
       ['otHours', 'Overtime hours', 'number'], ['otRate', 'Overtime rate / hour', 'number'], ['leaveDays', 'Leave salary days', 'number'], ['leaveSalary', 'Leave salary (empty = days × basic ÷ 30)', 'number'],
-      ['charity', 'Charity / other', 'number'], ['indemnity', 'Indemnity (advance paper)', 'number']]]];
+      ['charity', 'Charity / other', 'number'], ['indemnity', 'Indemnity', 'number'], ['indemnityAdj', 'Indemnity adj. (receiving page only)', 'number'],
+      ['ticket', 'Air ticket (already paid – shown only)', 'number'], ['advance', 'Advance / Loan given now', 'number']]]];
   function stBoot() {
     if (ST.booted || !token) return; ST.booted = true;
     google.script.run.withSuccessHandler(function (d) {
@@ -747,7 +748,7 @@
       if (el.tagName === 'SELECT' && v && !Array.prototype.some.call(el.options, function (o) { return o.value === v; })) { var o = document.createElement('option'); o.textContent = v; el.appendChild(o); }
       el.value = v; ST.orig[k] = v; el.classList.remove('chg');
     });
-    if (!rec.kind) $('st_kind').value = 'Vacation';
+    if (!rec.kind) $('st_kind').value = 'Vacation'; if (rec.kind === 'Advance') $('st_kind').value = 'Advance / Loan';
     var d = rec.deductions || []; [0, 1, 2, 3].forEach(function (i) { $('st_dl' + i).value = d[i] ? d[i].label : ''; $('st_da' + i).value = d[i] ? d[i].amount : ''; });
     $('stHints').innerHTML = (hints || []).length ? '<div class="meta">From the logs (last 12 months) – tap to add:</div>' + hints.map(function (h, i) { return '<button class="light" onclick="stHint(' + i + ')">+ ' + esc(h.label) + ' · ' + h.amount + '</button>'; }).join('') : '';
     ST.hints = hints || [];
@@ -787,7 +788,11 @@
     var r = stGet(), kind = r.kind, days = stN(r.salaryDays), b = stN(r.basic), a = stN(r.allowance), cur = (b + a) / 30 * days, ot = stN(r.otHours) * stN(r.otRate);
     var leave = r.leaveSalary !== '' ? stN(r.leaveSalary) : b / 30 * stN(r.leaveDays), total = cur + stN(r.pending) + ot + leave + stN(r.charity) + stN(r.indemnity);
     var ded = r.deductions.reduce(function (s, d) { return s + stN(d.amount); }, 0);
-    var papers = kind === 'Worked wage' ? ['Salary table'] : [].concat(b || a || stN(r.pending) ? ['Settlement table', 'Settlement letters'] : [], stN(r.indemnity) ? ['Advance / trust bond'] : []);
+    // 12-12: advance / loan (never on exit / worked wage) is added to the net; air ticket + indemnity adj. only count on the receiving page
+    var noAdv = kind === 'Exit' || kind === 'Worked wage', adv = noAdv ? 0 : stN(r.advance), ind = stN(r.indemnity), adjv = stN(r.indemnityAdj), eosd = adjv || ind, tk = stN(r.ticket);
+    var papers = kind === 'Worked wage' ? ['Salary table'] : /^Advance/.test(kind) ? (adv ? ['Advance / loan + trust bond'] : []) :
+      [].concat(b || a || stN(r.pending) || ind || leave ? ['Settlement table', 'Settlement letters'] : [], kind === 'Vacation' && adv ? ['Advance / loan + trust bond'] : []);
+    $('stw_advance').style.display = noAdv ? 'none' : '';
     $('stw_returnDate').style.display = kind === 'Vacation' ? '' : 'none';
     $('stw_company').style.opacity = kind === 'Worked wage' ? .5 : 1;
     // 10-12: every entry listed – earnings green, deductions red
@@ -795,17 +800,19 @@
     $('stSum').innerHTML = (bad ? '<span class="warn">⚠ ' + esc(bad) + '</span>' : '') + '<div><span>Total service</span><b>' + (stSvc(stDt(r.doj), lwd) || '–') + '</b></div>' +
       ln('pl', 'Basic (' + b + ' ÷ 30 × ' + days + ' days)', b / 30 * days) + ln('pl', 'Allowance (' + a + ' ÷ 30 × ' + days + ' days)', a / 30 * days) +
       ln('pl', 'Pending salary' + (r.pendingFor ? ' (' + r.pendingFor + ')' : ''), stN(r.pending)) + ln('pl', 'Overtime (' + stN(r.otHours) + ' h × ' + stN(r.otRate) + ')', ot) +
-      ln('pl', 'Leave salary' + (stN(r.leaveDays) ? ' (' + stN(r.leaveDays) + ' days)' : ''), leave) + ln('pl', 'Charity / other', stN(r.charity)) + ln('pl', 'Indemnity', stN(r.indemnity)) +
+      ln('pl', 'Leave salary' + (stN(r.leaveDays) ? ' (' + stN(r.leaveDays) + ' days)' : ''), leave) + ln('pl', 'Charity / other', stN(r.charity)) + ln('pl', 'Indemnity', ind) +
+      ln('info', 'Air ticket (paid – shown only)', tk) + ln('adj', 'Indemnity adj. (receiving page only)', adjv) +
       '<div class="sub pl"><span>Total EOS</span><span>' + stM(total) + '</span></div>' +
       r.deductions.map(function (d) { return ln('mi', d.label || 'Deduction', stN(d.amount)); }).join('') +
-      '<div class="sub mi"><span>Total deductions</span><span>− ' + stM(ded) + '</span></div><div class="net"><span>NET PAYABLE</span><span>' + stM(total - ded) + '</span></div>' +
+      '<div class="sub mi"><span>Total deductions</span><span>− ' + stM(ded) + '</span></div>' + ln('pl', 'Advance / Loan paid now (+)', adv) + '<div class="net"><span>NET PAYABLE</span><span>' + stM(total - ded + adv) + '</span></div>' +
+      (!/^Advance/.test(kind) && (tk || adjv || adv) ? '<div class="adj"><span>Receiving page total</span><span>' + stM(total - ded - ind + eosd + tk) + '</span></div>' : '') +
       '<div><span>Papers</span><span>' + (papers.length ? papers.join(' + ') : '⚠ nothing yet') + '</span></div>';
   }
   function stSave(mode) {
     var r = stGet(), bad = stReasonBad(r.kind, r.reason);
     if (bad) { msg(bad, false); $('st_reason').focus(); return; }
     if (mode === 'pdf') {
-      if (r.kind !== 'Advance' && !r.lwd) { msg('Enter the last working day first.', false); $('st_lwd').focus(); return; }
+      if (!/^Advance/.test(r.kind) && !r.lwd) { msg('Enter the last working day first.', false); $('st_lwd').focus(); return; }
       if (!confirm('Make the PDF for ' + (ST.rec.staffId || '') + ' ' + r.name + '?\n\nCheck the figures – the PDF goes to his folder.')) return;
     }
     $('stSaveBtn').disabled = $('stPdfBtn').disabled = true; msg(mode === 'pdf' ? 'Making the PDF… (about 15 seconds)' : 'Saving…', true);
