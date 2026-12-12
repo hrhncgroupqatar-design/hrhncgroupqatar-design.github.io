@@ -773,7 +773,7 @@
   function stUpItem(x) {
     // 12-12: ✏️ / 📄 / ✅ / ⚠ marks in the text; tile colour = STAFF STATUS (green Active · blue On Vacation · red Absconding · grey resigned / exit / other)
     var sc = /^active/i.test(x.status) ? 's-act' : /vacation/i.test(x.status) ? 's-vac' : /abscond/i.test(x.status) ? 's-abs' : x.status ? 's-out' : ''; // 12-12: whole tile coloured by the current STAFF STATUS
-    return '<div class="stit ' + sc + '" onclick="stOpenId(\'' + esc(x.staffId) + '\')"><b>' + esc(x.from) + ' → ' + esc(x.to || '?') + (x.days ? ' · ' + x.days + ' days' : '') + (x.mark ? ' · ' + esc(x.mark) : '') + (/^active/i.test(x.status || '') && x.inDays >= 0 ? ' · <span style="color:#C0392B">' + (x.inDays === 0 ? 'Today' : 'In ' + x.inDays + (x.inDays === 1 ? ' day' : ' days')) + '</span>' : '') + '</b>' +
+    return '<div class="stit ' + sc + '" onclick="stOpenId(\'' + esc(x.staffId) + '\')"><b>' + esc(x.from) + ' → ' + esc(x.to || '?') + (x.days ? ' · ' + x.days + ' days' : '') + (x.mark ? ' · ' + (x.mark.charAt(0) === '⚠' ? '<span style="color:#C0392B">' + esc(x.mark) + '</span>' : esc(x.mark)) : '') + (/^active/i.test(x.status || '') && x.inDays >= 0 ? ' · <span style="color:#C0392B">' + (x.inDays === 0 ? 'Today' : 'In ' + x.inDays + (x.inDays === 1 ? ' day' : ' days')) + '</span>' : '') + '</b>' +
       esc(x.staffId) + ' ' + esc(x.name) + '<br><small>' + (x.status ? 'Status: ' + esc(x.status) : '') + (x.status && x.branch ? ' · ' : '') + esc(x.branch || '') + '</small></div>';
   }
   function stOpenId(id) { msg('Loading ' + id + '…', true); run().withSuccessHandler(function (d) { msg(d.draft ? 'Open draft of ' + id + ' loaded.' : '', true); stEdit(d.rec, d.hints || []); }).docsStStaff(token, id); }

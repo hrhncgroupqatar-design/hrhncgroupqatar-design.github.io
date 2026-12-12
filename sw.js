@@ -1,6 +1,6 @@
 // HNC Upload – keeps the app screens on the phone so it opens instantly.
 // Only the app's own files are cached; calls to the HR system (script.google.com) always go online.
-var V = 'hnc-upload-v17';
+var V = 'hnc-upload-v18';
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(V).then(function (c) { return c.addAll(FILES); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
