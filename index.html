@@ -80,6 +80,9 @@
   /* 💼 settlements (10-12) */
   .stg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
   .stg label { font-size: 12px; color: var(--grey); display: block; margin-top: 4px; }
+  .stg .imp label { color: #1E7B34; font-weight: 700; font-size: 13px; } .stg .imp input { color: #1E7B34; font-weight: 700; border-color: #9CCFA8; }
+  .stg .opt label { color: #aaa; font-size: 11px; } .stg .opt input { background: #f7f7f7; color: #888; padding: 6px 8px; font-size: 13px; }
+  .stg .rcv label, .stg .rcv input { color: #C0392B; font-style: italic; } .stg .rcv input { border-color: #E6B0AA; }
   .stg input, .stg select, #st_kind, #st_reason { width: 100%; padding: 9px 8px; font-size: 15px; border: 1px solid var(--line); border-radius: 6px; background: #fff; margin: 2px 0; box-sizing: border-box; }
   .stg input.chg { border: 2px solid var(--gold); background: #FFF8E1; }
   .sth { font-family: Poppins, Arial, sans-serif; font-size: 14px; margin: 14px 0 4px; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
@@ -701,10 +704,12 @@
     ['Details – a change here is saved to STAFF MASTER and noted', [['name', 'Name (English)', 'text'], ['nameAr', 'Name (Arabic)', 'text', 'rtl'], ['qid', 'QID no', 'text'], ['passport', 'Passport no', 'text'],
       ['nationality', 'Nationality', 'nat'], ['company', 'Company', 'comp'], ['position', 'Position', 'text'], ['branch', 'Branch', 'text'], ['doj', 'Date of joining', 'date'], ['dob', 'Date of birth', 'date'], ['qidExp', 'QID expiry', 'date']]],
     ['Dates', [['lwd', 'Last working day', 'date'], ['salaryDays', 'Days to pay this month', 'number'], ['returnDate', 'Return date (vacation)', 'date']]],
-    ['Money (QR)', [['basic', 'Basic / month', 'number'], ['allowance', 'Allowance / month', 'number'], ['pending', 'Pending salary', 'number'], ['pendingFor', 'Pending for (month)', 'text'],
-      ['otHours', 'Overtime hours', 'number'], ['otRate', 'Overtime rate / hour', 'number'], ['leaveDays', 'Leave salary days', 'number'], ['leaveSalary', 'Leave salary (empty = days × basic ÷ 30)', 'number'],
-      ['charity', 'Charity / other', 'number'], ['indemnity', 'Indemnity', 'number'], ['indemnityAdj', 'Indemnity adj. (receiving page only)', 'number'],
-      ['ticket', 'Air ticket (already paid – shown only)', 'number'], ['advance', 'Advance / Loan given now', 'number']]]];
+    // 12-12: main entries green bold · optional helpers grey · receiving-page-only red italic (last)
+    ['Money (QR)', [['basic', 'Basic / month', 'number', 'imp'], ['allowance', 'Allowance / month', 'number', 'imp'], ['pending', 'Pending salary', 'number', 'imp'], ['pendingFor', 'Pending for (month)', 'text', 'imp'],
+      ['otAmount', 'Overtime (amount)', 'number', 'imp'], ['leaveSalary', 'Leave salary', 'number', 'imp'], ['charity', 'Charity / other', 'number', 'imp'], ['indemnity', 'Indemnity', 'number', 'imp'],
+      ['advance', 'Advance / Loan given now', 'number', 'imp'], ['_sp1', '', 'sp'],
+      ['otHours', 'Overtime hours (optional)', 'number', 'opt'], ['otRate', 'Overtime rate / hour (optional)', 'number', 'opt'], ['leaveDays', 'Leave salary days (optional – empty leave salary = days × basic ÷ 30)', 'number', 'opt'], ['_sp2', '', 'sp'],
+      ['indemnityAdj', 'Indemnity adj. – receiving page only', 'number', 'rcv'], ['ticket', 'Air ticket (already paid) – receiving page only', 'number', 'rcv']]]];
   function stBoot() {
     if (ST.booted || !token) return; ST.booted = true;
     google.script.run.withSuccessHandler(function (d) {
@@ -736,7 +741,8 @@
         var id = 'st_' + f[0], inp;
         if (f[2] === 'nat' || f[2] === 'comp') inp = '<select id="' + id + '" onchange="stUpd()"><option value=""></option>' + (f[2] === 'nat' ? nat : comp).map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '</select>';
         else inp = '<input id="' + id + '" type="' + (f[2] === 'number' ? 'number' : f[2] === 'date' ? 'date' : 'text') + '"' + (f[2] === 'number' ? ' inputmode="decimal" step="any"' : '') + (f[3] === 'rtl' ? ' dir="rtl"' : '') + ' oninput="stUpd(\'' + f[0] + '\')">';
-        return '<div id="stw_' + f[0] + '"><label>' + esc(f[1]) + '</label>' + inp + '</div>';
+        if (f[2] === 'sp') return '<div></div>';
+        return '<div id="stw_' + f[0] + '"' + (f[3] && f[3] !== 'rtl' ? ' class="' + f[3] + '"' : '') + '><label>' + esc(f[1]) + '</label>' + inp + '</div>';
       }).join('') + '</div>';
     }).join('');
     $('stDed').innerHTML = [0, 1, 2, 3].map(function (i) { return '<input id="st_dl' + i + '" placeholder="Deduction for…" oninput="stUpd()"><input id="st_da' + i + '" type="number" step="any" inputmode="decimal" placeholder="Amount" oninput="stUpd()">'; }).join('');
@@ -760,7 +766,7 @@
   function stHint(i) { var h = ST.hints[i]; for (var k = 0; k < 4; k++) if (!$('st_dl' + k).value && !$('st_da' + k).value) { $('st_dl' + k).value = h.label; $('st_da' + k).value = h.amount; break; } stUpd(); }
   function stGet() {
     var r = { serial: ST.rec.serial || '', staffId: ST.rec.staffId || '', kind: $('st_kind').value, reason: $('st_reason').value };
-    ST_FIELDS.forEach(function (g) { g[1].forEach(function (f) { r[f[0]] = $('st_' + f[0]).value; }); });
+    ST_FIELDS.forEach(function (g) { g[1].forEach(function (f) { if (f[2] !== 'sp') r[f[0]] = $('st_' + f[0]).value; }); });
     r.deductions = [0, 1, 2, 3].map(function (i) { return { label: $('st_dl' + i).value, amount: $('st_da' + i).value }; }).filter(function (d) { return d.label || d.amount; });
     return r;
   }
@@ -785,7 +791,7 @@
     var lwd = stDt($('st_lwd').value);
     if (k === 'lwd' && ST.autoDays && lwd) $('st_salaryDays').value = lwd.getDate();
     if (k && ST.orig[k] !== undefined) $('st_' + k).classList.toggle('chg', $('st_' + k).value !== ST.orig[k] && ['name', 'nameAr', 'qid', 'passport', 'nationality', 'company', 'dob', 'basic', 'allowance'].indexOf(k) >= 0);
-    var r = stGet(), kind = r.kind, days = stN(r.salaryDays), b = stN(r.basic), a = stN(r.allowance), cur = (b + a) / 30 * days, ot = stN(r.otHours) * stN(r.otRate);
+    var r = stGet(), kind = r.kind, days = stN(r.salaryDays), b = stN(r.basic), a = stN(r.allowance), cur = (b + a) / 30 * days, ot = r.otAmount !== '' ? stN(r.otAmount) : stN(r.otHours) * stN(r.otRate);
     var leave = kind === 'Exit' ? 0 : (r.leaveSalary !== '' ? stN(r.leaveSalary) : b / 30 * stN(r.leaveDays)), total = cur + stN(r.pending) + ot + leave + stN(r.charity) + stN(r.indemnity);
     var ded = r.deductions.reduce(function (s, d) { return s + stN(d.amount); }, 0);
     // 12-12: advance / loan (never on exit / worked wage) is added to the net; air ticket + indemnity adj. only count on the receiving page
@@ -800,7 +806,7 @@
     var ln = function (c, l, v) { return v ? '<div class="' + c + '"><span>' + esc(l) + '</span><span>' + (c === 'mi' ? '− ' : '') + stM(v) + '</span></div>' : ''; }, bad = stReasonBad(kind, r.reason);
     $('stSum').innerHTML = (bad ? '<span class="warn">⚠ ' + esc(bad) + '</span>' : '') + '<div><span>Total service</span><b>' + (stSvc(stDt(r.doj), lwd) || '–') + '</b></div>' +
       ln('pl', 'Basic (' + b + ' ÷ 30 × ' + days + ' days)', b / 30 * days) + ln('pl', 'Allowance (' + a + ' ÷ 30 × ' + days + ' days)', a / 30 * days) +
-      ln('pl', 'Pending salary' + (r.pendingFor ? ' (' + r.pendingFor + ')' : ''), stN(r.pending)) + ln('pl', 'Overtime (' + stN(r.otHours) + ' h × ' + stN(r.otRate) + ')', ot) +
+      ln('pl', 'Pending salary' + (r.pendingFor ? ' (' + r.pendingFor + ')' : ''), stN(r.pending)) + ln('pl', r.otAmount !== '' ? 'Overtime' : 'Overtime (' + stN(r.otHours) + ' h × ' + stN(r.otRate) + ')', ot) +
       ln('pl', 'Leave salary' + (stN(r.leaveDays) ? ' (' + stN(r.leaveDays) + ' days)' : ''), leave) + ln('pl', 'Charity / other', stN(r.charity)) + ln('pl', 'Indemnity', ind) +
       ln('info', 'Air ticket (paid – shown only)', tk) + ln('adj', 'Indemnity adj. (receiving page only)', adjv) +
       '<div class="sub pl"><span>Total EOS</span><span>' + stM(total) + '</span></div>' +
