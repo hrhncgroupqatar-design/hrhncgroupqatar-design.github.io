@@ -89,6 +89,7 @@
   .stsum { background: #fff; border: 2px solid var(--gold); border-radius: 8px; padding: 8px 10px; margin: 10px 0; font-size: 14px; }
   .stsum div { display: flex; justify-content: space-between; padding: 2px 0; } .stsum .net { font-weight: 700; font-size: 16px; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
   .stsum .pl span:last-child { color: #1E7B34; } .stsum .mi span:last-child { color: #C0392B; } .stsum .sub { font-weight: 700; border-top: 1px dashed var(--line); margin-top: 3px; padding-top: 3px; } .stsum div { gap: 12px; } .stsum div span:last-child { text-align: right; } .stsum .info span { color: #888; } .stsum .adj span { color: #1155CC; font-style: italic; } .stsum .warn { color: #C0392B; font-weight: 700; display: block; padding: 4px 0; }
+  .stit.c-up { border-left: 4px solid #1155CC; } .stit.c-dr { border-left: 4px solid #E0A100; } .stit.c-ok { border-left: 4px solid #1E7B34; } .stit.c-miss { border-left: 4px solid #C0392B; background: #FDF2F1; } .stit.c-gone { border-left: 4px solid #aaa; color: #888; }
   .stit { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 6px 0; font-size: 14px; cursor: pointer; }
   .stit b { display: block; } .stit small { color: var(--grey); }
   .sthint button { width: auto; margin: 3px 4px 3px 0; padding: 6px 10px; font-size: 13px; }
@@ -736,8 +737,9 @@
   }
   // 12-12: STAFF VACATION – starting in the next 10 days (or started in the last 5 without a settlement); tap = new settlement with the dates
   function stUpItem(x) {
-    return '<div class="stit" onclick="stOpenId(\'' + esc(x.staffId) + '\')"><b>' + esc(x.from) + ' → ' + esc(x.to || '?') + (x.days ? ' · ' + x.days + ' days' : '') + (x.mark ? ' · ' + esc(x.mark) : '') + '</b>' +
-      esc(x.staffId) + ' ' + esc(x.name) + (x.branch ? '<br><small>' + esc(x.branch) + '</small>' : '') + '</div>';
+    // 12-12: colour = blue coming · amber draft · green settlement made · red started without one · grey done outside the app; current STAFF STATUS shown
+    return '<div class="stit ' + esc(x.cls || '') + '" onclick="stOpenId(\'' + esc(x.staffId) + '\')"><b>' + esc(x.from) + ' → ' + esc(x.to || '?') + (x.days ? ' · ' + x.days + ' days' : '') + (x.mark ? ' · ' + esc(x.mark) : '') + '</b>' +
+      esc(x.staffId) + ' ' + esc(x.name) + '<br><small>' + (x.status ? 'Status: ' + esc(x.status) : '') + (x.status && x.branch ? ' · ' : '') + esc(x.branch || '') + '</small></div>';
   }
   function stOpenId(id) { msg('Loading ' + id + '…', true); run().withSuccessHandler(function (d) { msg(d.draft ? 'Open draft of ' + id + ' loaded.' : '', true); stEdit(d.rec, d.hints || []); }).docsStStaff(token, id); }
   function stOpenStaff() {
