@@ -171,6 +171,7 @@
       <div class="stded" id="stDed"></div>
       <div class="stsum" id="stSum"></div>
       <div class="row2"><button class="light" id="stSaveBtn" onclick="stSave('draft')">💾 Save draft</button><button class="gold" id="stPdfBtn" onclick="stSave('pdf')">📄 Make PDF</button></div>
+      <button class="light hide" id="stCancelBtn" onclick="stCancel()" style="margin-top:8px;color:#C0392B;border-color:#E6B0AA">🚫 Cancel this settlement</button>
       <div id="stPdf" style="margin:8px 0"></div>
       <button class="light" onclick="stHome()">← Settlements</button>
     </div>
@@ -748,8 +749,16 @@
   }
   // 12-12: status in words + colour – In Draft (amber) · PDF made, waiting for HR entry (blue) · Process Completed (green, entered by HR)
   function stTag(s) {
-    var t = s === 'Draft' ? ['In Draft', '#B7791F'] : s === 'Prepared' ? ['PDF made – waiting for HR entry', '#1155CC'] : s === 'Confirmed' ? ['Process Completed', '#1E7B34'] : [s, '#555'];
+    var t = s === 'Draft' ? ['In Draft', '#B7791F'] : s === 'Prepared' ? ['PDF made – waiting for HR entry', '#1155CC'] : s === 'Confirmed' ? ['Process Completed', '#1E7B34'] : s === 'Cancelled' ? ['🚫 Cancelled', '#888'] : [s, '#555'];
     return '<span style="color:' + t[1] + '">' + esc(t[0]) + '</span>';
+  }
+  // 12-12: 🚫 Cancel – a saved Draft / PDF-made settlement whose vacation / exit was called off (Shakil or admin); SETTLEMENTS row → Cancelled
+  function stCancelShow() { var r = ST.rec || {}; $('stCancelBtn').classList.toggle('hide', !(r.serial && r.status !== 'Confirmed' && r.status !== 'Cancelled')); }
+  function stCancel() {
+    var sn = ST.rec && ST.rec.serial; if (!sn) return;
+    var why = prompt('Cancel ' + sn + '?\nType the reason (e.g. vacation postponed by management):'); if (!why || !why.trim()) return;
+    msg('Cancelling ' + sn + '…', true);
+    run().withSuccessHandler(function () { msg('🚫 ' + sn + ' cancelled.', true); stHome(); }).docsStCancel(token, sn, why.trim());
   }
   function stItem(x) {
     return '<div class="stit" onclick="stOpen(\'' + esc(x.serial) + '\')"><b>' + esc(x.serial) + ' · ' + esc(x.kind) + ' · ' + stTag(x.status) + '</b>' + esc(x.staffId) + ' ' + esc(x.name) +
@@ -815,6 +824,7 @@
     $('stHints').innerHTML = (hints || []).length ? '<div class="meta">From the logs (last 12 months) – tap to add:</div>' + hints.map(function (h, i) { return '<button class="light" onclick="stHint(' + i + ')">+ ' + esc(h.label) + ' · ' + h.amount + '</button>'; }).join('') : '';
     ST.hints = hints || [];
     $('stTitle').textContent = (rec.serial ? rec.serial + ' · ' + (rec.status || '') : 'New settlement') + ' – ' + (rec.staffId || '');
+    stCancelShow();
     $('stSub').textContent = rec.name ? rec.name + (rec.salaryNote ? ' · salary in STAFF MASTER: ' + rec.salaryNote : '') + (rec.vacNote ? ' · ✈️ ' + rec.vacNote : '') : '';
     $('stPdf').innerHTML = rec.pdf ? '<a href="' + esc(rec.pdf) + '" target="_blank">📄 Open the last PDF</a>' : '';
     $('stHomeBox').classList.add('hide'); $('stForm').classList.remove('hide'); show('settle'); stUpd();
@@ -885,7 +895,7 @@
     gsr().withSuccessHandler(function (res) {
       $('stSaveBtn').disabled = $('stPdfBtn').disabled = false;
       ST.rec.serial = res.serial; ST.rec.status = res.status; ST.orig = {}; Array.prototype.forEach.call(document.querySelectorAll('#stForm .chg'), function (x) { x.classList.remove('chg'); });
-      $('stTitle').textContent = res.serial + ' · ' + res.status + ' – ' + (ST.rec.staffId || '');
+      $('stTitle').textContent = res.serial + ' · ' + res.status + ' – ' + (ST.rec.staffId || ''); stCancelShow();
       if (res.pdf) { ST.rec.pdf = res.pdf; $('stPdf').innerHTML = '<a class="gold" href="' + esc(res.pdf) + '" target="_blank" style="display:block;text-align:center;padding:12px;border-radius:8px;background:#C9A227;color:#fff;font-weight:700;text-decoration:none">📄 Open / print the PDF</a>'; }
       msg(res.serial + (mode === 'pdf' ? ' – PDF ready (' + res.papers.join(' + ') + ').' : ' – draft saved.') + ' Net ' + stM(res.net), true);
     }).withFailureHandler(function (e) { $('stSaveBtn').disabled = $('stPdfBtn').disabled = false; fail(e); }).docsStSave(token, r, mode);
