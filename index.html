@@ -786,13 +786,14 @@
     if (k === 'lwd' && ST.autoDays && lwd) $('st_salaryDays').value = lwd.getDate();
     if (k && ST.orig[k] !== undefined) $('st_' + k).classList.toggle('chg', $('st_' + k).value !== ST.orig[k] && ['name', 'nameAr', 'qid', 'passport', 'nationality', 'company', 'dob', 'basic', 'allowance'].indexOf(k) >= 0);
     var r = stGet(), kind = r.kind, days = stN(r.salaryDays), b = stN(r.basic), a = stN(r.allowance), cur = (b + a) / 30 * days, ot = stN(r.otHours) * stN(r.otRate);
-    var leave = r.leaveSalary !== '' ? stN(r.leaveSalary) : b / 30 * stN(r.leaveDays), total = cur + stN(r.pending) + ot + leave + stN(r.charity) + stN(r.indemnity);
+    var leave = kind === 'Exit' ? 0 : (r.leaveSalary !== '' ? stN(r.leaveSalary) : b / 30 * stN(r.leaveDays)), total = cur + stN(r.pending) + ot + leave + stN(r.charity) + stN(r.indemnity);
     var ded = r.deductions.reduce(function (s, d) { return s + stN(d.amount); }, 0);
     // 12-12: advance / loan (never on exit / worked wage) is added to the net; air ticket + indemnity adj. only count on the receiving page
     var noAdv = kind === 'Exit' || kind === 'Worked wage', adv = noAdv ? 0 : stN(r.advance), ind = stN(r.indemnity), adjv = stN(r.indemnityAdj), eosd = adjv || ind, tk = stN(r.ticket);
     var papers = kind === 'Worked wage' ? ['Salary table'] : /^Advance/.test(kind) ? (adv ? ['Advance / loan + trust bond'] : []) :
       [].concat(b || a || stN(r.pending) || ind || leave ? ['Settlement table', 'Settlement letters'] : [], kind === 'Vacation' && adv ? ['Advance / loan + trust bond'] : []);
     $('stw_advance').style.display = noAdv ? 'none' : '';
+    $('stw_leaveDays').style.display = $('stw_leaveSalary').style.display = kind === 'Exit' ? 'none' : ''; // 12-12: no leave salary on exit
     $('stw_returnDate').style.display = kind === 'Vacation' ? '' : 'none';
     $('stw_company').style.opacity = kind === 'Worked wage' ? .5 : 1;
     // 10-12: every entry listed – earnings green, deductions red
