@@ -154,7 +154,7 @@
       <div class="meta">New one: search the staff → open him → 💼 Settlement. Or open a draft below.</div>
       <button class="light" onclick="show('search')">🔍 Search staff</button>
       <h3>✈️ Going on vacation</h3>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px"><label style="font-size:13px">Until <input type="date" id="stUpTo" onchange="stUpLoad()" style="width:auto"></label><button class="light" id="stUpAct" onclick="stUpToggle()" style="width:auto;padding:6px 12px">Active only: OFF</button></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px"><label style="font-size:13px">Until <input type="date" id="stUpTo" onchange="stUpLoad()" style="width:auto"></label><button class="light" id="stUpAct" onclick="stUpToggle()" style="width:auto;padding:6px 12px">Show hidden: OFF</button></div>
       <div id="stUp" class="meta">…</div>
       <h3>✏️ Drafts (last working day still to enter)</h3><div id="stDrafts" class="meta">…</div>
       <h3>📄 PDF made – waiting for HR entry (signed copy)</h3><div id="stWait" class="meta">…</div>
@@ -777,9 +777,9 @@
   // 12-12: STAFF VACATION – starting in the next 10 days (or started in the last 5 without a settlement); tap = new settlement with the dates
   // 12-12: range filter (default 10 days ahead) + Active only switch (shown on this phone only)
   function stUpShow() {
-    var L = (ST.up || []).filter(function (x) { return !ST.upAct || /^active/i.test(x.status || ''); });
-    $('stUpAct').textContent = 'Active only: ' + (ST.upAct ? 'ON' : 'OFF'); $('stUpAct').classList.toggle('on', !!ST.upAct);
-    $('stUp').innerHTML = L.length ? L.map(stUpItem).join('') : 'Nobody in this range' + (ST.upAct ? ' who is Active.' : '.');
+    var L = (ST.up || []).filter(function (x) { return ST.upAct || !x.hidden; }); // 12-12: the switch now shows the ones the grey rule hides
+    $('stUpAct').textContent = 'Show hidden: ' + (ST.upAct ? 'ON' : 'OFF'); $('stUpAct').classList.toggle('on', !!ST.upAct);
+    $('stUp').innerHTML = L.length ? L.map(stUpItem).join('') : 'Nobody in this range.';
   }
   function stUpToggle() { ST.upAct = !ST.upAct; stUpShow(); }
   function stUpLoad() {
@@ -788,8 +788,8 @@
   }
   function stUpItem(x) {
     // 12-12: ✏️ / 📄 / ✅ / ⚠ marks in the text; tile colour = STAFF STATUS (green Active · blue On Vacation · red Absconding · grey resigned / exit / other)
-    var sc = /^active/i.test(x.status) ? 's-act' : /vacation/i.test(x.status) ? 's-vac' : /abscond/i.test(x.status) ? 's-abs' : x.status ? 's-out' : ''; // 12-12: whole tile coloured by the current STAFF STATUS
-    return '<div class="stit ' + sc + '" onclick="stOpenId(\'' + esc(x.staffId) + '\')"><b>' + esc(x.from) + ' → ' + esc(x.to || '?') + (x.days ? ' · ' + x.days + ' days' : '') + (x.mark ? ' · ' + (x.mark.charAt(0) === '⚠' ? '<span style="color:#C0392B">' + esc(x.mark) + '</span>' : esc(x.mark)) : '') + (/^active/i.test(x.status || '') && x.inDays >= 0 ? ' · <span style="color:#C0392B">' + (x.inDays === 0 ? 'Today' : 'In ' + x.inDays + (x.inDays === 1 ? ' day' : ' days')) + '</span>' : '') + '</b>' +
+    var sc = x.hidden ? 's-out' : /^active/i.test(x.status) ? 's-act' : /vacation/i.test(x.status) ? 's-vac' : /abscond/i.test(x.status) ? 's-abs' : x.status ? 's-out' : ''; // 12-12: whole tile coloured by the current STAFF STATUS
+    return '<div class="stit ' + sc + '" onclick="stOpenId(\'' + esc(x.staffId) + '\')"><b>' + esc(x.from) + ' → ' + esc(x.to || '?') + (x.days ? ' · ' + x.days + ' days' : '') + (x.mark ? ' · ' + (x.mark.charAt(0) === '⚠' ? '<span style="color:#C0392B">' + esc(x.mark) + '</span>' : esc(x.mark)) : '') + (!x.hidden && /^active/i.test(x.status || '') && x.inDays >= 0 ? ' · <span style="color:#C0392B">' + (x.inDays === 0 ? 'Today' : 'In ' + x.inDays + (x.inDays === 1 ? ' day' : ' days')) + '</span>' : '') + '</b>' +
       esc(x.staffId) + ' ' + esc(x.name) + '<br><small>' + (x.status ? 'Status: ' + esc(x.status) : '') + (x.status && x.branch ? ' · ' : '') + esc(x.branch || '') + '</small></div>';
   }
   function stOpenId(id) { msg('Loading ' + id + '…', true); run().withSuccessHandler(function (d) { msg(d.draft ? 'Open draft of ' + id + ' loaded.' : '', true); stEdit(d.rec, d.hints || []); }).docsStStaff(token, id); }
