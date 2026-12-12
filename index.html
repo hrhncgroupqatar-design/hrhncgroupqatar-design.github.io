@@ -157,7 +157,8 @@
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px"><label style="font-size:13px">Until <input type="date" id="stUpTo" onchange="stUpLoad()" style="width:auto"></label><button class="light" id="stUpAct" onclick="stUpToggle()" style="width:auto;padding:6px 12px">Active only: OFF</button></div>
       <div id="stUp" class="meta">…</div>
       <h3>✏️ Drafts (last working day still to enter)</h3><div id="stDrafts" class="meta">…</div>
-      <h3>🕘 Recent</h3><div id="stRecent" class="meta">…</div>
+      <h3>📄 PDF made – waiting for HR entry (signed copy)</h3><div id="stWait" class="meta">…</div>
+      <h3>🕘 Recent (last 10)</h3><div id="stRecent" class="meta">…</div>
     </div>
     <div id="stForm" class="hide">
       <div class="step" id="stTitle"></div>
@@ -745,16 +746,22 @@
       ST.ok = !!(d && d.ok); if (ST.ok) ST.init = d; lsSet('hncSt', ST.ok ? (lsGet('hncMe') || '?') : ''); stShow(ST.ok);
     }).withFailureHandler(function () { ST.booted = false; }).docsStOk(token);
   }
+  // 12-12: status in words + colour – In Draft (amber) · PDF made, waiting for HR entry (blue) · Process Completed (green, entered by HR)
+  function stTag(s) {
+    var t = s === 'Draft' ? ['In Draft', '#B7791F'] : s === 'Prepared' ? ['PDF made – waiting for HR entry', '#1155CC'] : s === 'Confirmed' ? ['Process Completed', '#1E7B34'] : [s, '#555'];
+    return '<span style="color:' + t[1] + '">' + esc(t[0]) + '</span>';
+  }
   function stItem(x) {
-    return '<div class="stit" onclick="stOpen(\'' + esc(x.serial) + '\')"><b>' + esc(x.serial) + ' · ' + esc(x.kind) + ' · ' + esc(x.status) + '</b>' + esc(x.staffId) + ' ' + esc(x.name) +
+    return '<div class="stit" onclick="stOpen(\'' + esc(x.serial) + '\')"><b>' + esc(x.serial) + ' · ' + esc(x.kind) + ' · ' + stTag(x.status) + '</b>' + esc(x.staffId) + ' ' + esc(x.name) +
       '<br><small>' + (x.lwd ? 'Last day ' + esc(x.lwd) + ' · ' : '') + 'by ' + esc(x.by) + (x.pdf ? ' · 📄 PDF' : '') + '</small></div>';
   }
   function stHome() {
-    show('settle'); $('stForm').classList.add('hide'); $('stHomeBox').classList.remove('hide'); $('stUp').textContent = 'Loading…'; $('stDrafts').textContent = 'Loading…'; $('stRecent').textContent = '';
+    show('settle'); $('stForm').classList.add('hide'); $('stHomeBox').classList.remove('hide'); $('stUp').textContent = 'Loading…'; $('stDrafts').textContent = 'Loading…'; $('stRecent').textContent = ''; $('stWait').textContent = '';
     run().withSuccessHandler(function (d) {
       if (!d.ok) { $('stDrafts').textContent = 'Settlements are not switched on for your login.'; return; }
       ST.init = d; ST.up = d.upcoming || []; var t10 = new Date(); t10.setDate(t10.getDate() + 10); $('stUpTo').value = t10.getFullYear() + '-' + ('0' + (t10.getMonth() + 1)).slice(-2) + '-' + ('0' + t10.getDate()).slice(-2); stUpShow();
       $('stDrafts').innerHTML = d.drafts.length ? d.drafts.map(stItem).join('') : 'No drafts.';
+      $('stWait').innerHTML = (d.waiting || []).length ? d.waiting.map(stItem).join('') : 'Nothing waiting.';
       $('stRecent').innerHTML = d.recent.length ? d.recent.map(stItem).join('') : 'Nothing yet.';
     }).docsStInit(token);
   }
