@@ -267,6 +267,7 @@
     showAge(); stBoot();
   }
   function loadList(quiet) {
+    if (typeof stBoot === 'function') stBoot(); // 12-12: the 💼 check starts together with the staff list
     if (!quiet) msg('Loading…', true);
     run().withSuccessHandler(function (d) {
       try { localStorage.setItem('hncListCache', JSON.stringify({ t: Date.now(), d: d })); } catch (e) {}
@@ -624,7 +625,7 @@
     if (!confirm('Log out from this phone?')) return;
     var k = devKey; devKey = ''; token = ''; lsSet('hncDevKey', ''); lsSet('hncDocToken', ''); lsSet('hncListCache', '');
     if (k) google.script.run.withSuccessHandler(function () {}).withFailureHandler(function () {}).apiForget(k);
-    $('ageLine').textContent = ''; show('login'); msg('Logged out.', true);
+    ST.booted = false; ST.ok = false; lsSet('hncSt', ''); stShow(false); $('ageLine').textContent = ''; show('login'); msg('Logged out.', true);
   }
 
   /* ---------- inbox ---------- */
@@ -674,7 +675,7 @@
     else if (token) loadList();
     else if (devKey) {
       msg('Reconnecting…', true);
-      google.script.run.withSuccessHandler(function (t) { token = t; lsSet('hncDocToken', t); if (c) { applyList(c.d); if (Date.now() - c.t > 12 * 3600000) loadList(true); } else loadList(); })
+      google.script.run.withSuccessHandler(function (t) { token = t; lsSet('hncDocToken', t); if (typeof stBoot === 'function') stBoot(); if (c) { applyList(c.d); if (Date.now() - c.t > 12 * 3600000) loadList(true); } else loadList(); })
         .withFailureHandler(function () { devKey = ''; lsSet('hncDevKey', ''); show('login'); msg('', true); }).apiResume(devKey);
     }
   })();
@@ -711,11 +712,14 @@
       ['advance', 'Advance / Loan given now', 'number', 'imp'], ['_sp1', '', 'sp'],
       ['otHours', 'Overtime hours (optional)', 'number', 'opt'], ['otRate', 'Overtime rate / hour (optional)', 'number', 'opt'], ['leaveDays', 'Leave salary days (optional – empty leave salary = days × basic ÷ 30)', 'number', 'opt'], ['_sp2', '', 'sp'],
       ['indemnityAdj', 'Indemnity adj. – receiving page only', 'number', 'rcv'], ['ticket', 'Air ticket (already paid) – receiving page only', 'number', 'rcv']]]];
+  // 12-12: 💼 shows at once when this device already knows the login has the tick; a light server check (docsStOk) confirms or hides it
+  function stShow(on) { $('stBtn').classList.toggle('hide', !on); var b = $('stStaffBtn'); if (b) b.classList.toggle('hide', !on); }
   function stBoot() {
     if (ST.booted || !token) return; ST.booted = true;
+    if (lsGet('hncSt') && lsGet('hncSt') === (lsGet('hncMe') || '?')) { ST.ok = true; stShow(true); }
     google.script.run.withSuccessHandler(function (d) {
-      if (!d || !d.ok) return; ST.ok = true; ST.init = d; $('stBtn').classList.remove('hide'); var b = $('stStaffBtn'); if (b) b.classList.remove('hide');
-    }).withFailureHandler(function () { ST.booted = false; }).docsStInit(token);
+      ST.ok = !!(d && d.ok); if (ST.ok) ST.init = d; lsSet('hncSt', ST.ok ? (lsGet('hncMe') || '?') : ''); stShow(ST.ok);
+    }).withFailureHandler(function () { ST.booted = false; }).docsStOk(token);
   }
   function stItem(x) {
     return '<div class="stit" onclick="stOpen(\'' + esc(x.serial) + '\')"><b>' + esc(x.serial) + ' · ' + esc(x.kind) + ' · ' + esc(x.status) + '</b>' + esc(x.staffId) + ' ' + esc(x.name) +
