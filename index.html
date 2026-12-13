@@ -102,7 +102,7 @@
 </style>
 </head>
 <body>
-<header><span>HNC HR<span id="busy" class="busy hide"><i></i>Loading data…</span></span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button id="stBtn" class="hide" onclick="stHome()" title="Settlements">💼</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
+<header><span>HNC HR<span id="busy" class="busy hide"><i></i><span id="busyT">Loading data…</span></span></span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button id="stBtn" class="hide" onclick="stHome()" title="Settlements">💼</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
 <div id="ageLine" style="font-size:11px;color:#777;text-align:right;padding:2px 12px"></div>
 <main>
   <section id="login">
@@ -162,6 +162,7 @@
     </div>
     <div id="stForm" class="hide">
       <div class="step" id="stTitle"></div>
+      <div id="stRO" class="hide" style="background:#E8F5E9;border:1px solid #A5D6A7;color:#1E7B34;font-weight:700;padding:8px 10px;border-radius:8px;margin:6px 0"></div>
       <div class="meta" id="stSub"></div>
       <div class="stg"><div><label>Type</label><select id="st_kind" onchange="stUpd()"><option>Vacation</option><option>Exit</option><option>Advance / Loan</option><option>Worked wage</option></select></div>
       <div><label>Reason</label><input id="st_reason" list="stReasons" oninput="stUpd()"><datalist id="stReasons"></datalist></div></div>
@@ -259,17 +260,20 @@
       .withFailureHandler(function (e) { devKey = ''; lsSet('hncDevKey', ''); token = ''; lsSet('hncDocToken', ''); msg(e.message || String(e), false); show('login'); }).apiResume(devKey);
   }
   // 12-12: every server call goes through gsr() – header shows "Loading data…" with a spinner while any call is running
-  var busyN = 0;
-  function busyShow() { var e = document.getElementById('busy'); if (e) e.classList.toggle('hide', busyN <= 0); }
+  var busyN = 0, busyL = [], BUSY_L = { docsList: 'Loading staff list', docsStInit: 'Loading settlements', docsStOk: 'Checking 💼 access', docsStUpcoming: 'Loading vacation list', docsStStaff: 'Loading staff details', docsStGet: 'Opening settlement', docsStSave: 'Saving settlement', docsStCancel: 'Cancelling settlement', docsProfile: 'Loading profile', docsAddNote: 'Saving note', actRecent: 'Loading recent activity', apiResume: 'Reconnecting', photoLogin: 'Logging in' };
+  // 12-13: the header says WHAT is loading (last call started; "(+1)" when more are running)
+  function busyShow() { var e = document.getElementById('busy'); if (e) e.classList.toggle('hide', busyN <= 0); var t = document.getElementById('busyT'); if (t && busyL.length) t.textContent = busyL[busyL.length - 1] + '…' + (busyL.length > 1 ? ' (+' + (busyL.length - 1) + ')' : ''); }
+  function busyLabel(k) { return BUSY_L[k] || (/save|add|upload|set/i.test(k) ? 'Saving' : 'Loading data'); }
   function gsr(s, f, u) {
     return new Proxy({}, { get: function (t, k) {
       if (k === 'withSuccessHandler') return function (h) { return gsr(h, f, u); };
       if (k === 'withFailureHandler') return function (h) { return gsr(s, h, u); };
       if (k === 'withUserObject') return function (o) { return gsr(s, f, o); };
       return function () {
-        busyN++; busyShow();
-        var r = google.script.run.withSuccessHandler(function (a, b) { busyN--; busyShow(); if (s) s(a, b); })
-          .withFailureHandler(function (e, b) { busyN--; busyShow(); if (f) f(e, b); else alert(e.message || String(e)); });
+        var lb = busyLabel(k); busyN++; busyL.push(lb); busyShow();
+        var done = function () { busyN--; var i = busyL.lastIndexOf(lb); if (i >= 0) busyL.splice(i, 1); busyShow(); };
+        var r = google.script.run.withSuccessHandler(function (a, b) { done(); if (s) s(a, b); })
+          .withFailureHandler(function (e, b) { done(); if (f) f(e, b); else alert(e.message || String(e)); });
         if (u !== undefined) r = r.withUserObject(u);
         return r[k].apply(r, arguments);
       };
@@ -753,7 +757,15 @@
     return '<span style="color:' + t[1] + '">' + esc(t[0]) + '</span>';
   }
   // 12-12: 🚫 Cancel – a saved Draft / PDF-made settlement whose vacation / exit was called off (Shakil or admin); SETTLEMENTS row → Cancelled
-  function stCancelShow() { var r = ST.rec || {}; $('stCancelBtn').classList.toggle('hide', !(r.serial && r.status !== 'Confirmed' && r.status !== 'Cancelled')); }
+  function stCancelShow() { var r = ST.rec || {}; $('stCancelBtn').classList.toggle('hide', !(r.serial && r.status !== 'Confirmed' && r.status !== 'Cancelled')); stLock(); }
+  // 12-13: Process Completed / Cancelled = read only (nothing can be typed, no Save / PDF buttons)
+  function stLock() {
+    var r = ST.rec || {}, ro = r.status === 'Confirmed' || r.status === 'Cancelled';
+    Array.prototype.forEach.call(document.querySelectorAll('#stForm input, #stForm select, #stForm textarea'), function (x) { x.disabled = ro; });
+    $('stSaveBtn').parentNode.classList.toggle('hide', ro); $('stHints').style.pointerEvents = ro ? 'none' : '';
+    $('stRO').classList.toggle('hide', !ro); $('stRO').style.color = r.status === 'Cancelled' ? '#666' : '#1E7B34';
+    $('stRO').textContent = r.status === 'Cancelled' ? '🚫 Cancelled – read only.' : '🔒 Process Completed (entered by HR) – read only, nothing can be changed.';
+  }
   function stCancel() {
     var sn = ST.rec && ST.rec.serial; if (!sn) return;
     var why = prompt('Cancel ' + sn + '?\nType the reason (e.g. vacation postponed by management):'); if (!why || !why.trim()) return;
@@ -789,8 +801,8 @@
   function stUpItem(x) {
     // 12-12: ✏️ / 📄 / ✅ / ⚠ marks in the text; tile colour = STAFF STATUS (green Active · blue On Vacation · red Absconding · grey resigned / exit / other)
     var sc = x.hidden ? 's-out' : /^active/i.test(x.status) ? 's-act' : /vacation/i.test(x.status) ? 's-vac' : /abscond/i.test(x.status) ? 's-abs' : x.status ? 's-out' : ''; // 12-12: whole tile coloured by the current STAFF STATUS
-    return '<div class="stit ' + sc + '" onclick="stOpenId(\'' + esc(x.staffId) + '\')"><b>' + esc(x.from) + ' → ' + esc(x.to || '?') + (x.days ? ' · ' + x.days + ' days' : '') + (x.mark ? ' · ' + (x.mark.charAt(0) === '⚠' ? '<span style="color:#C0392B">' + esc(x.mark) + '</span>' : esc(x.mark)) : '') + (!x.hidden && /^active/i.test(x.status || '') && x.inDays >= 0 ? ' · <span style="color:#C0392B">' + (x.inDays === 0 ? 'Today' : 'In ' + x.inDays + (x.inDays === 1 ? ' day' : ' days')) + '</span>' : '') + '</b>' +
-      esc(x.staffId) + ' ' + esc(x.name) + '<br><small>' + (x.status ? 'Status: ' + esc(x.status) : '') + (x.status && x.branch ? ' · ' : '') + esc(x.branch || '') + '</small></div>';
+    return '<div class="stit ' + sc + '" onclick="stOpenId(\'' + esc(x.staffId) + '\')"><b>' + esc(x.from) + ' → ' + esc(x.to || '?') + (x.days ? ' · ' + x.days + ' days' : '') + (/exit/i.test(x.type || '') ? ' · <span style="color:#C0392B">EXIT</span>' : '') + (x.mark ? ' · ' + (x.mark.charAt(0) === '⚠' ? '<span style="color:#C0392B">' + esc(x.mark) + '</span>' : esc(x.mark)) : '') + (!x.hidden && /^active/i.test(x.status || '') && x.inDays >= 0 ? ' · <span style="color:#C0392B">' + (x.inDays === 0 ? 'Today' : 'In ' + x.inDays + (x.inDays === 1 ? ' day' : ' days')) + '</span>' : '') + '</b>' +
+      esc(x.staffId) + ' ' + esc(x.name) + '<br><small>' + (x.status ? 'Status: ' + esc(x.status) : '') + (x.status && x.branch ? ' · ' : '') + esc(x.branch || '') + ' · QID exp ' + (x.qidExp ? '<span style="' + (x.qidBad ? 'color:#C0392B;font-weight:700' : '') + '">' + esc(x.qidExp) + (x.qidBad ? ' ⚠' : '') + '</span>' : '–') + '</small></div>';
   }
   function stOpenId(id) { msg('Loading ' + id + '…', true); run().withSuccessHandler(function (d) { msg(d.draft ? 'Open draft of ' + id + ' loaded.' : '', true); stEdit(d.rec, d.hints || []); }).docsStStaff(token, id); }
   function stOpenStaff() {
