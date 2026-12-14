@@ -72,6 +72,10 @@
   .contact { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
   .contact a { text-decoration: none; font-size: 14px; font-weight: 700; padding: 7px 12px; border-radius: 8px; color: #fff; }
   .contact a.call { background: #1565C0; } .contact a.wa { background: #25A244; } .contact .nomob { font-size: 12px; color: #C62828; }
+  .contact a.edit { background: #fff; color: #2B2B2B; border: 1px solid #C9A227; }
+  .mobbox { margin-top: 8px; padding: 10px; border: 1px solid #C9A227; border-radius: 10px; background: #FFFBEA; font-size: 13px; }
+  .mobbox select, .mobbox input { width: 100%; box-sizing: border-box; padding: 9px; font-size: 16px; border: 1px solid #bbb; border-radius: 8px; margin: 6px 0; background: #fff; }
+  .mobbox .row2 { display: flex; gap: 8px; } .mobbox .row2 button { flex: 1; margin: 0; }
   .pf h4 { font-family: Poppins, Arial, sans-serif; font-size: 13px; margin: 14px 0 4px; color: var(--grey); border-bottom: 1px solid var(--line); padding-bottom: 3px; }
   .pf .kv { display: flex; font-size: 13px; padding: 3px 0; } .pf .kv span:first-child { color: var(--grey); width: 44%; flex: none; }
   .pf .kv span:last-child { font-weight: 600; word-break: break-word; }
@@ -115,7 +119,7 @@
   <section id="search" class="hide">
     <div id="assignBanner" class="banner hide"></div>
     <button class="gold" id="newLeadBtn" onclick="openLead()">➕ New lead – scan his IDs</button>
-    <input type="search" id="q" placeholder="Search: name, ID, C198, branch, mobile…  e.g. muha khar" autocomplete="off">
+    <input type="search" id="q" placeholder="Search: name, ID, C198, branch, mobile, QID…  e.g. muha khar" autocomplete="off">
     <div id="list"></div>
     <button id="liveBtn" class="light hide" onclick="live()">Not found? 🔄 Search live (newest rows)</button>
   </section>
@@ -123,7 +127,7 @@
   <section id="person" class="hide">
     <div class="card">
       <img id="pphoto" alt="">
-      <div style="flex:1"><div class="id" id="pid"></div><div class="nm" id="pname"></div><div class="meta" id="pmeta"></div><div class="contact" id="pcontact"></div></div>
+      <div style="flex:1"><div class="id" id="pid"></div><div class="nm" id="pname"></div><div class="meta" id="pmeta"></div><div class="contact" id="pcontact"></div><div id="mobBox" class="hide"></div></div>
     </div>
     <div class="row2 hide" id="staffBtns"><button class="light" onclick="loadProfile()">👤 Load profile</button><button class="light" onclick="noteOpen()">📝 Add note</button><button class="light hide" id="stStaffBtn" onclick="stOpenStaff()">💼 Settlement</button></div>
     <div id="noteBox" class="prev hide">
@@ -260,7 +264,7 @@
       .withFailureHandler(function (e) { devKey = ''; lsSet('hncDevKey', ''); token = ''; lsSet('hncDocToken', ''); msg(e.message || String(e), false); show('login'); }).apiResume(devKey);
   }
   // 12-12: every server call goes through gsr() – header shows "Loading data…" with a spinner while any call is running
-  var busyN = 0, busyL = [], BUSY_L = { docsList: 'Loading staff list', docsStInit: 'Loading settlements', docsStOk: 'Checking 💼 access', docsStUpcoming: 'Loading vacation list', docsStStaff: 'Loading staff details', docsStGet: 'Opening settlement', docsStSave: 'Saving settlement', docsStCancel: 'Cancelling settlement', docsProfile: 'Loading profile', docsAddNote: 'Saving note', actRecent: 'Loading recent activity', apiResume: 'Reconnecting', photoLogin: 'Logging in' };
+  var busyN = 0, busyL = [], BUSY_L = { docsList: 'Loading staff list', docsStInit: 'Loading settlements', docsStOk: 'Checking 💼 access', docsStUpcoming: 'Loading vacation list', docsStStaff: 'Loading staff details', docsStGet: 'Opening settlement', docsStSave: 'Saving settlement', docsStCancel: 'Cancelling settlement', docsProfile: 'Loading profile', docsAddNote: 'Saving note', docsSetMobile: 'Saving mobile', actRecent: 'Loading recent activity', apiResume: 'Reconnecting', photoLogin: 'Logging in' };
   // 12-13: the header says WHAT is loading (last call started; "(+1)" when more are running)
   function busyShow() { var e = document.getElementById('busy'); if (e) e.classList.toggle('hide', busyN <= 0); var t = document.getElementById('busyT'); if (t && busyL.length) t.textContent = busyL[busyL.length - 1] + '…' + (busyL.length > 1 ? ' (+' + (busyL.length - 1) + ')' : ''); }
   // 13-12: with the person / serial when the call carries one
@@ -269,6 +273,7 @@
     a = a || [];
     if (k === 'docsStStaff') return 'Loading ' + busyWho(a[1]);
     if (k === 'docsProfile') return 'Loading profile – ' + busyWho(a[1]);
+    if (k === 'docsSetMobile') return 'Saving mobile – ' + busyWho(a[1]);
     if (k === 'docsStGet') return 'Opening ' + (a[1] || 'settlement');
     if (k === 'docsStCancel') return 'Cancelling ' + (a[1] || 'settlement');
     if (k === 'docsStSave' && a[1]) return (a[2] === 'pdf' ? 'Making PDF – ' : 'Saving – ') + (a[1].staffId || '') + ' ' + (a[1].name || '');
@@ -380,10 +385,7 @@
     sel = p; cancelPrev();
     $('pid').textContent = p[0] + (p[8] ? ' · candidate' : ''); $('pname').textContent = p[1];
     $('pmeta').textContent = [p[2], p[3], p[4]].filter(Boolean).join(' · ');
-    var ph = waNum(p[5]);
-    $('pcontact').innerHTML = ph ? '<a class="call" href="tel:+' + ph + '">📞 Call</a><a class="wa" href="https://api.whatsapp.com/send?phone=' + ph + '" target="_blank">💬 WhatsApp</a>' +
-                                   '<span class="meta" style="align-self:center">+' + esc(ph) + '</span>'
-                                 : '<span class="nomob">📵 No mobile in STAFF MASTER</span>';
+    drawContact(p);
     $('staffBtns').classList.toggle('hide', !!p[8]); $('profBox').classList.add('hide'); $('profBox').innerHTML = ''; noteClose();
     var pc = document.querySelector('#person .card') || $('pname').closest('.card'); if (pc) pc.className = 'card' + (stCls(p) && stCls(p) !== 'cand' ? ' st-' + stCls(p) : '');
     $('pphoto').src = ''; $('pphoto').classList.add('hide');
@@ -624,13 +626,73 @@
   }
 
   /* ---------- contact, profile, notes ---------- */
-  /** WhatsApp / call number: 8 digits = Qatar (974), 10 digits starting 6-9 = India (91), else as typed */
-  function waNum(v) {
-    var d = String(v || '').split(/[\/,;]/)[0].replace(/\D/g, '').replace(/^00/, '');
+  /* 14-12: countries for mobile numbers – [code, name, min digits, max digits] (without the code, leading 0 dropped). Our staff countries first. */
+  var CTRY = [['974','Qatar',8,8],['91','India',10,10],['977','Nepal',10,10],['880','Bangladesh',10,10],['94','Sri Lanka',9,9],['92','Pakistan',10,10],['233','Ghana',9,9],['255','Tanzania',9,9],['256','Uganda',9,9],
+    ['','────────',0,0],
+    ['93','Afghanistan',9,9],['973','Bahrain',8,8],['257','Burundi',8,8],['237','Cameroon',9,9],['86','China',11,11],['20','Egypt',10,10],['291','Eritrea',7,7],['251','Ethiopia',9,9],['220','Gambia',7,7],['62','Indonesia',9,12],['98','Iran',10,10],['962','Jordan',9,9],['254','Kenya',9,9],['965','Kuwait',8,8],['961','Lebanon',7,8],['231','Liberia',7,9],['265','Malawi',9,9],['60','Malaysia',9,10],['212','Morocco',9,9],['95','Myanmar',8,10],['234','Nigeria',10,10],['968','Oman',8,8],['63','Philippines',10,10],['250','Rwanda',9,9],['966','Saudi Arabia',9,9],['221','Senegal',9,9],['232','Sierra Leone',8,8],['252','Somalia',8,9],['249','Sudan',9,9],['963','Syria',9,9],['66','Thailand',9,9],['216','Tunisia',8,8],['90','Turkey',10,10],['971','UAE',9,9],['44','UK',10,10],['1','USA / Canada',10,10],['84','Vietnam',9,10],['967','Yemen',9,9],['260','Zambia',9,9],['263','Zimbabwe',9,9]];
+  function ctry(code) { for (var i = 0; i < CTRY.length; i++) if (CTRY[i][0] && CTRY[i][0] === code) return CTRY[i]; return null; }
+  /** nationality (INDIA, NEPALI, SRILANKA…) → country code, '' when unknown */
+  function natCode(n) {
+    n = String(n || '').toUpperCase().replace(/[^A-Z]/g, '');
+    var al = { INDIAN: 'INDIA', NEPALI: 'NEPAL', NEPALESE: 'NEPAL', BANGLADESHI: 'BANGLADESH', SRILANKAN: 'SRILANKA', PAKISTANI: 'PAKISTAN', GHANAIAN: 'GHANA', TANZANIAN: 'TANZANIA',
+               UGANDAN: 'UGANDA', KENYAN: 'KENYA', FILIPINO: 'PHILIPPINES', EGYPTIAN: 'EGYPT', SUDANESE: 'SUDAN', QATARI: 'QATAR', NIGERIAN: 'NIGERIA', USA: 'USACANADA' };
+    n = al[n] || n; if (!n) return '';
+    for (var i = 0; i < CTRY.length; i++) if (CTRY[i][0] && CTRY[i][1].toUpperCase().replace(/[^A-Z]/g, '') === n) return CTRY[i][0];
+    return '';
+  }
+  /** WhatsApp / call number: +code or 00code as typed · 8 digits = Qatar · else the staff's nationality code (leading 0 dropped) · 10 digits 6-9 = India */
+  function waNum(v, nat) {
+    var raw = String(v || '').split(/[\/,;]/)[0].trim(), d = raw.replace(/\D/g, '');
     if (!d) return '';
+    if (/^(\+|00)/.test(raw)) return d.replace(/^00/, '');
     if (d.length === 8) return '974' + d;
+    var c = natCode(nat), x = c && c !== '974' ? ctry(c) : null, l = d.replace(/^0+/, '');
+    if (x && l.length >= x[2] && l.length <= x[3]) return c + l;
     if (d.length === 10 && /^[6-9]/.test(d)) return '91' + d;
     return d;
+  }
+  /** typed number + chosen country → number to save (Qatar 8 digits, others +code…) or { err } */
+  function mobFull(code, t) {
+    t = String(t || '').trim(); var d = t.replace(/\D/g, '');
+    if (!d) return { err: 'Type the mobile number.' };
+    if (/^(\+|00)/.test(t)) { d = d.replace(/^00/, ''); if (d.length < 9 || d.length > 15) return { err: 'Number with country code looks wrong (' + d.length + ' digits).' }; return { v: /^974\d{8}$/.test(d) ? d.slice(3) : '+' + d }; }
+    var x = ctry(code); if (!x) return { err: 'Choose the country first.' };
+    var l = d.replace(/^0+/, '');
+    if (l.indexOf(code) === 0 && l.length - code.length >= x[2] && l.length - code.length <= x[3]) l = l.slice(code.length);
+    if (l.length < x[2] || l.length > x[3]) return { err: x[1] + ' numbers have ' + (x[2] === x[3] ? x[2] : x[2] + '–' + x[3]) + ' digits – you typed ' + l.length + '.' };
+    return { v: code === '974' ? l : '+' + code + l };
+  }
+  function drawContact(p) {
+    var ph = waNum(p[5], p[9]), has = String(p[5] || '').replace(/\D/g, '').length > 0;
+    $('pcontact').innerHTML = (ph ? '<a class="call" href="tel:+' + ph + '">📞 Call</a><a class="wa" href="https://api.whatsapp.com/send?phone=' + ph + '" target="_blank">💬 WhatsApp</a>' +
+                                    '<span class="meta" style="align-self:center">+' + esc(ph) + '</span>'
+                                  : '<span class="nomob">📵 No mobile in ' + (p[8] ? 'CV TRUNK' : 'STAFF MASTER') + '</span>') +
+                             '<a class="edit" href="#" onclick="mobOpen();return false">' + (has ? '✏️ Mobile' : '➕ Add mobile') + '</a>';
+    mobClose();
+  }
+  function mobOpen() {
+    if (!sel) return; var p = sel, c = natCode(p[9]) || (String(p[5] || '').replace(/\D/g, '').length === 8 ? '974' : '');
+    var opts = CTRY.map(function (k) { return k[0] ? '<option value="' + k[0] + '"' + (k[0] === c ? ' selected' : '') + '>' + esc(k[1]) + ' (+' + k[0] + ')</option>' : '<option disabled>' + k[1] + '</option>'; }).join('');
+    $('mobBox').innerHTML = '<div class="mobbox"><b>' + (String(p[5] || '').trim() && p[5] !== '-' ? '✏️ Change mobile – replaces the number in ' : '➕ Add mobile – saved in ') + (p[8] ? 'CV TRUNK' : 'STAFF MASTER') + '</b>' +
+      (String(p[5] || '').trim() && p[5] !== '-' ? '<div class="meta">Now: ' + esc(p[5]) + '</div>' : '') +
+      '<select id="mobC">' + (c ? '' : '<option value="" selected>Choose country…</option>') + opts + '</select>' +
+      '<input id="mobN" type="tel" inputmode="tel" autocomplete="off" placeholder="Number as dialled at home, or +code…">' +
+      '<div class="meta">8 digits = Qatar. Country set from nationality' + (p[9] ? ' (' + esc(p[9]) + ')' : '') + ' – change it if the number is from another country.</div>' +
+      '<div class="row2"><button class="gold" id="mobSave" onclick="mobSave()">💾 Save</button><button class="light" onclick="mobClose()">Cancel</button></div></div>';
+    $('mobBox').classList.remove('hide'); $('mobN').focus();
+  }
+  function mobClose() { var b = $('mobBox'); if (b) { b.classList.add('hide'); b.innerHTML = ''; } }
+  function mobSave() {
+    if (!sel) return; var p = sel, n = $('mobN').value, c = $('mobC').value, x = ctry(c);
+    if (n.replace(/\D/g, '').length === 8 && !/^(\+|00)/.test(n.trim()) && !(x && x[2] <= 8 && x[3] >= 8)) c = '974';
+    var r = mobFull(c, n); if (r.err) { msg(r.err, false); return; }
+    if (!confirm('Save ' + r.v + ' as the mobile of ' + p[0] + ' – ' + p[1] + '?' + (String(p[5] || '').trim() && p[5] !== '-' ? '\nIt replaces ' + p[5] + '.' : ''))) return;
+    $('mobSave').disabled = true; msg('Saving mobile…', true);
+    gsr().withSuccessHandler(function (res) {
+      if (res.entry) for (var i = 0; i < res.entry.length; i++) p[i] = res.entry[i]; else p[5] = res.mob;
+      if (sel === p) drawContact(p);
+      msg(res.same ? 'Same number – nothing changed.' : '✓ Mobile saved: ' + res.mob + (res.old ? ' (was ' + res.old + ')' : ''), true);
+    }).withFailureHandler(function (e) { var b = $('mobSave'); if (b) b.disabled = false; fail(e); }).docsSetMobile(token, p[0], r.v);
   }
   function loadProfile() {
     if (!sel) return; var key = sel[0];
