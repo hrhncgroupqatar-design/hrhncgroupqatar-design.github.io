@@ -405,7 +405,7 @@
   function choose(t) {
     leadPick = false; if (TWO[t]) { scanStart(t, 'person'); return; }          // QID / Licence: front, then back → one file
     curType = t; appendMode = false;
-    askSource(t, function () { pickFile(t, true); }, function () { pickFile(t, false); });
+    askSource(t, function () { pickFile(t, true); }, function () { pickFile(t, false); }, fileGot);
   }
   /** 📷 camera (one picture) or 📁 gallery / files (several, PDF too) */
   function pickFile(t, cam) {
@@ -415,7 +415,25 @@
     fi.click();
   }
   /** small sheet: Take photo / Choose file */
-  function askSource(t, onCam, onFile) {
+  /** 📋 paste: a copied / snipped picture (Ctrl+V on a computer, or the Paste button – phone asks "Allow paste") – 17-12 */
+  var srcPaste = null;
+  function clipFile(blob) { var ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg'); try { return new File([blob], 'pasted-' + Date.now() + '.' + ext, { type: blob.type }); } catch (e) { blob.name = 'pasted.' + ext; return blob; } }
+  function srcPasteGo(files) { var fn = srcPaste; if (!fn || !files.length) return; srcClose(); fn(files); }
+  function srcPasteBtn() {
+    if (!navigator.clipboard || !navigator.clipboard.read) { msg('This phone cannot paste here – use Choose file / gallery (on a computer press Ctrl+V).', false); return; }
+    navigator.clipboard.read().then(function (items) {
+      var got = [], left = 0;
+      items.forEach(function (it) { var ty = it.types.filter(function (x) { return x.indexOf('image/') === 0; })[0]; if (ty) { left++; it.getType(ty).then(function (b) { got.push(clipFile(b)); if (--left === 0) srcPasteGo(got); }); } });
+      if (!left) msg('No picture copied – copy or snip the picture first.', false);
+    }).catch(function () { msg('Paste not allowed – press Ctrl+V (computer), or use Choose file / gallery.', false); });
+  }
+  document.addEventListener('paste', function (e) {
+    var b = $('srcBox'); if (!b || b.style.display !== 'block' || !srcPaste) return;
+    var fs = Array.prototype.slice.call((e.clipboardData && e.clipboardData.files) || []).filter(function (f) { return /^image\/|pdf|word|officedocument/.test(f.type); });   // a snip, or a copied PDF / Word file (computer)
+    if (!fs.length) { msg('Nothing to paste – copy or snip the picture (or copy the PDF file) first.', false); return; }
+    e.preventDefault(); srcPasteGo(fs.map(function (f) { return f.type.indexOf('image/') === 0 && !f.name ? clipFile(f) : f; }));
+  });
+  function askSource(t, onCam, onFile, onPaste) {
     var b = $('srcBox');
     if (!b) {
       b = document.createElement('div'); b.id = 'srcBox';
@@ -423,19 +441,22 @@
       sh.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);z-index:59;display:none';
       sh.onclick = srcClose; document.body.appendChild(sh);
       b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:#fff;padding:14px 14px 18px;box-shadow:0 -4px 16px rgba(0,0,0,.25);z-index:60;border-radius:14px 14px 0 0';
-      b.innerHTML = '<div class="meta" id="srcTitle" style="margin-bottom:8px"></div><button class="gold" id="srcCam">📷 Take photo</button><button class="light" id="srcFile">📁 Choose file / gallery</button><button class="light" onclick="srcClose()">Cancel</button>';
+      b.innerHTML = '<div class="meta" id="srcTitle" style="margin-bottom:8px"></div><button class="gold" id="srcCam">📷 Take photo</button><button class="light" id="srcFile">📁 Choose file / gallery</button><button class="light" id="srcPasteB" onclick="srcPasteBtn()">📋 Paste copied picture</button><div class="meta" id="srcPasteHint" style="text-align:center;margin:-2px 0 8px">On a computer: snip the picture (or copy the PDF file), then press Ctrl+V here</div><button class="light" onclick="srcClose()">Cancel</button>';
       document.body.appendChild(b);
     }
     $('srcTitle').textContent = (ICON[t] || '📎') + ' ' + t;
     $('srcCam').onclick = function () { srcClose(); onCam(); };
     $('srcFile').onclick = function () { srcClose(); onFile(); };
+    srcPaste = onPaste || null; $('srcPasteB').style.display = $('srcPasteHint').style.display = onPaste ? '' : 'none';
     b.style.display = 'block'; $('srcShade').style.display = 'block';
   }
   function srcClose() { var b = $('srcBox'); if (b) b.style.display = 'none'; var d = $('srcShade'); if (d) d.style.display = 'none'; }
   var appendMode = false;
-  function addPage() { appendMode = true; askSource(curType, function () { pickFile(curType, true); }, function () { pickFile(curType, false); }); }
-  $('fileIn').addEventListener('change', function () {
-    var files = Array.prototype.slice.call(this.files || []); if (!files.length) return;
+  function addPage() { appendMode = true; askSource(curType, function () { pickFile(curType, true); }, function () { pickFile(curType, false); }, fileGot); }
+  $('fileIn').addEventListener('change', function () { fileGot(Array.prototype.slice.call(this.files || [])); });
+  function fileGot(files) {
+    if (!files.length) return;
+    if (curType === 'Photo' || curType === 'Signed offer') files = files.slice(0, 1);
     if (leadPick) { leadFiles(files); return; }
     if (!appendMode) { queue = []; $('prevBody').innerHTML = ''; }
     appendMode = false;
@@ -450,7 +471,7 @@
         if (--left === 0) { $('prevBox').classList.remove('hide'); msg('Check, then Upload.', true); }
       });
     });
-  });
+  }
   /** Images are made smaller on the phone (faster upload). Other files go as they are. */
   function prep(f, max, done) {
     if (f.type.indexOf('image/') === 0) {
@@ -491,14 +512,15 @@
   function camera() {
     var t = scan ? scan.type : '';
     askSource(t, function () { var c = $('camIn'); c.value = ''; c.setAttribute('capture', 'environment'); c.click(); },
-                 function () { var c = $('camIn'); c.value = ''; c.removeAttribute('capture'); c.click(); });
+                 function () { var c = $('camIn'); c.value = ''; c.removeAttribute('capture'); c.click(); }, function (fs) { var im = fs.filter(function (f) { return f.type.indexOf('image/') === 0; })[0]; if (im) camGot(im); else msg('Paste a picture here (front / back side).', false); });
   }
   function scanCancel() { scan = null; $('scanBox').classList.add('hide'); }
-  $('camIn').addEventListener('change', function () {
-    var f = this.files && this.files[0]; if (!f || !scan) return;
+  $('camIn').addEventListener('change', function () { camGot(this.files && this.files[0]); });
+  function camGot(f) {
+    if (!f || !scan) return;
     var img = new Image(); img.onload = function () { edOpen(img); URL.revokeObjectURL(img.src); };
     img.src = URL.createObjectURL(f);
-  });
+  }
   function scanRetake() { scanStart(scan.type, scan.target); }
 
   /* ---------- quick crop + rotate for each side ---------- */
@@ -583,7 +605,7 @@
   }
   function leadAdd(t) {
     if (t === 'CV' || t === 'Other') {          // CV / other: camera pages or a PDF from the phone
-      curType = t; askSource(t, function () { leadPick = true; pickFile(t, true); }, function () { leadPick = true; pickFile(t, false); }); return;
+      curType = t; askSource(t, function () { leadPick = true; pickFile(t, true); }, function () { leadPick = true; pickFile(t, false); }, function (fs) { leadPick = true; fileGot(fs); }); return;
     }
     scanStart(t, 'lead');
   }
