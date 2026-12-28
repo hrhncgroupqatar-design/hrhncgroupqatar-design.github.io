@@ -109,10 +109,11 @@
   .lq.q-err { border-color: #E6B0AA; background: #FDEDEC; } .lq.q-ok { background: #F1F8E9; } .lq.q-up { background: #FFF8E1; }
   .lqb { display: flex; gap: 4px; } .lqb button { width: auto; margin: 0; padding: 6px 10px; }
   #lead { padding-bottom: 64px; }
+.ver{font-size:10px;font-weight:400;opacity:.65;margin-left:6px;vertical-align:middle}
 </style>
 </head>
 <body>
-<header><span>HNC HR<span id="busy" class="busy hide"><i></i><span id="busyT">Loading data…</span></span></span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button id="stBtn" class="hide" onclick="stHome()" title="Settlements">💼</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
+<header><span>HNC HR<small class="ver" title="App version">v28</small><span id="busy" class="busy hide"><i></i><span id="busyT">Loading data…</span></span></span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button id="stBtn" class="hide" onclick="stHome()" title="Settlements">💼</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
 <div id="ageLine" style="font-size:11px;color:#777;text-align:right;padding:2px 12px"></div>
 <main>
   <section id="login">
