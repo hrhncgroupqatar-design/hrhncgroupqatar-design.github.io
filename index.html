@@ -103,6 +103,12 @@
   .sthint button { width: auto; margin: 3px 4px 3px 0; padding: 6px 10px; font-size: 13px; }
   .stded { display: grid; grid-template-columns: 2fr 1fr; gap: 4px 8px; }
   .stded input { width: 100%; padding: 8px; font-size: 14px; border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; }
+  /* 28-12: leads upload in the background */
+  .lqbar { position: fixed; left: 8px; right: 8px; bottom: 8px; background: #2B2B2B; color: #fff; padding: 10px 12px; border-radius: 10px; font-size: 13px; z-index: 50; box-shadow: 0 2px 8px rgba(0,0,0,.3); cursor: pointer; }
+  .lq { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px; border: 1px solid #E5E0D3; border-radius: 8px; margin: 6px 0; background: #fff; font-size: 13px; }
+  .lq.q-err { border-color: #E6B0AA; background: #FDEDEC; } .lq.q-ok { background: #F1F8E9; } .lq.q-up { background: #FFF8E1; }
+  .lqb { display: flex; gap: 4px; } .lqb button { width: auto; margin: 0; padding: 6px 10px; }
+  #lead { padding-bottom: 64px; }
 </style>
 </head>
 <body>
@@ -205,6 +211,7 @@
     <input type="text" id="lname" placeholder="Name – only if the QID can't be read (optional)" autocapitalize="characters">
     <button class="gold" id="leadBtn" onclick="createLead()">✚ Create lead</button>
     <div id="leadDone" class="hide"></div>
+    <div id="lqList"></div>
     <button class="light" onclick="back()">← Back to search</button>
   </section>
 
@@ -218,6 +225,7 @@
   <input type="file" id="camIn" class="hide" accept="image/*" capture="environment">
 
   <div id="msg"></div>
+  <div id="lqBar" class="lqbar hide" onclick="lqShow()"></div>
 </main>
 <script>
   /* HNC Upload (file on the phone): talks to the web app by POST – same functions as the online page */
@@ -309,7 +317,7 @@
     $('jobList').innerHTML = (d.jobs || []).map(function (j) { return '<option value="' + esc(j) + '">'; }).join('');
     if (d.me) lsSet('hncMe', d.me);
     if (!quiet) { msg(staff.length + ' people ready.' + (d.me ? ' Logged in: ' + d.me : ''), true); show('search'); filter(); $('q').focus(); } else filter();
-    showAge(); stBoot();
+    showAge(); stBoot(); lqLoad();
   }
   function loadList(quiet) {
     if (typeof stBoot === 'function') stBoot(); // 12-12: the 💼 check starts together with the staff list
@@ -569,12 +577,24 @@
     var c = ed.c, b = ed.box, o = document.createElement('canvas');
     o.width = Math.round(b.w * c.width); o.height = Math.round(b.h * c.height);
     o.getContext('2d').drawImage(c, Math.round(b.x * c.width), Math.round(b.y * c.height), o.width, o.height, 0, 0, o.width, o.height);
-    ed = null; scan.imgs.push(o);
+    ed = null; if (scan.type !== 'Photo') enhance(o); scan.imgs.push(o);
     if (TWO[scan.type] && scan.imgs.length === 1) {
       $('scanPrev').innerHTML = '<div class="meta">Front ✓</div><img src="' + o.toDataURL('image/jpeg', .7) + '">';
       $('scanStep').textContent = (ICON[scan.type] || '') + ' ' + scan.type + ' – now turn it over: BACK side';
       $('scanBtns').innerHTML = '<button class="gold" onclick="camera()">📷 Scan BACK side</button><button class="light" onclick="scanDone()">No back – use front only</button>';
     } else scanDone();
+  }
+  /** 28-12: light auto-levels for documents (clearer text, like a scanner app): the darkest 1 % becomes black, the lightest 1 % white. Photos are left as they are. */
+  function enhance(c) {
+    try {
+      var g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), p = d.data, h = new Array(256).fill(0), n = 0;
+      for (var i = 0; i < p.length; i += 16) { h[(p[i] * 77 + p[i + 1] * 150 + p[i + 2] * 29) >> 8]++; n++; }
+      var lo = 0, hi = 255, s = 0; while (lo < 254 && (s += h[lo]) < n * .01) lo++; s = 0; while (hi > 1 && (s += h[hi]) < n * .01) hi--;
+      if (hi - lo < 40 || (lo < 8 && hi > 247)) return;          // already fine, or nothing to stretch
+      var k = 255 / (hi - lo), L = new Uint8ClampedArray(256); for (var v = 0; v < 256; v++) L[v] = (v - lo) * k;
+      for (var j = 0; j < p.length; j += 4) { p[j] = L[p[j]]; p[j + 1] = L[p[j + 1]]; p[j + 2] = L[p[j + 2]]; }
+      g.putImageData(d, 0, 0);
+    } catch (e) {}
   }
   /** Both sides one under the other in ONE jpg → the script reads them together and knows it is the same person. */
   function stitch(imgs, max) {
@@ -587,7 +607,7 @@
   }
   function scanDone() {
     if (!scan || !scan.imgs.length) return;
-    var item = { type: scan.type, mime: 'image/jpeg', name: scan.type + '.jpg', b64: stitch(scan.imgs, scan.type === 'Photo' ? 900 : 1600), sides: scan.imgs.length };
+    var item = { type: scan.type, mime: 'image/jpeg', name: scan.type + '.jpg', b64: stitch(scan.imgs, scan.type === 'Photo' ? 900 : 1400), sides: scan.imgs.length };   // 28-12: 1400 px = clear and faster to upload
     var target = scan.target; scanCancel();
     if (target === 'lead') { leadList.push(item); drawLead(); msg('', true); }
     else {                                 // person screen: same preview + Upload as before
@@ -621,31 +641,92 @@
     }).join('');
   }
   function leadDel(i) { leadList.splice(i, 1); drawLead(); }
+  /* 28-12: Create lead puts the lead in a queue on the phone and clears the screen at once – the next candidate can be done
+     while the leads upload one by one in the background (kept on the phone if the app is closed; it goes on when opened again). */
   function createLead() {
     if (!leadList.length) { msg('Scan at least one document (QID is best).', false); return; }
     if (!leadList.some(function (x) { return x.type !== 'Photo'; }) && !$('lname').value.trim()) { msg('Only a photo – scan an ID or type the name.', false); return; }
-    $('leadBtn').disabled = true; msg('Saving the lead… (about 10–20 seconds)', true);
-    gsr().withSuccessHandler(function (r) {
-      $('leadBtn').disabled = false;
-      var e = r.entry, k = staff.findIndex(function (x) { return x[0] === e[0]; }); if (k >= 0) staff[k] = e; else staff.unshift(e);
-      leadList = []; drawLead(); ['lmob', 'ljob', 'lname'].forEach(function (i) { $(i).value = ''; });
-      msg(r.msg, true);
-      $('leadDone').innerHTML = '<button class="gold" onclick="pick(' + staff.indexOf(e) + ')">Open ' + esc(e[0]) + ' – ' + esc(e[1]) + '</button>' +
-        '<button class="light" onclick="openLead()">➕ Next candidate</button>';
-      $('leadDone').classList.remove('hide');
-      if (r.later && r.serial) {                 // Gemini reads his documents now – you can already go on
-        $('leadDone').insertAdjacentHTML('beforeend', '<div class="meta" id="gemNote">🤖 Gemini is checking his documents… you can go on.</div>');
-        gsr().withSuccessHandler(function (g) {
-          var n = document.getElementById('gemNote'); if (n) n.textContent = g.msg;
-          if (g.name) { var i = staff.findIndex(function (x) { return x[0] === 'C' + r.serial; }); if (i >= 0) staff[i][1] = g.name; }
-        }).withFailureHandler(function () {
-          var n = document.getElementById('gemNote'); if (n) n.textContent = '⏳ Gemini check will run in the background.';
-        }).docsRereadNow(token, r.serial);
-      }
-    }).withFailureHandler(function (e) { $('leadBtn').disabled = false; fail(e); })
-      .docsNewLead(token, leadList.map(function (x) { return { type: x.type, b64: x.b64, mime: x.mime, name: x.name }; }),
-                   { mob: $('lmob').value, job: $('ljob').value, name: $('lname').value });
+    var j = { id: Date.now(), at: new Date().toTimeString().slice(0, 5), items: leadList.map(function (x) { return { type: x.type, b64: x.b64, mime: x.mime, name: x.name }; }),
+              extra: { mob: $('lmob').value, job: $('ljob').value, name: $('lname').value }, kinds: leadList.map(function (x) { return x.type; }), state: 'wait', tries: 0 };
+    LQ.push(j); lqSave(j);
+    leadList = []; drawLead(); ['lmob', 'ljob', 'lname'].forEach(function (i) { $(i).value = ''; });
+    $('leadDone').classList.add('hide'); scanCancel(); window.scrollTo(0, 0);
+    msg('✓ Lead saved on the phone – it uploads in the background. Go on with the next candidate.', true);
+    lqDraw(); lqRun();
   }
+  var LQ = [], lqBusy = false, lqDb = null, lqLoaded = false;
+  function lqOpen(cb) {
+    if (lqDb) { cb(lqDb); return; }
+    try { var r = indexedDB.open('hncLeads', 1); r.onupgradeneeded = function () { r.result.createObjectStore('q', { keyPath: 'id' }); };
+          r.onsuccess = function () { lqDb = r.result; cb(lqDb); }; r.onerror = function () { cb(null); }; } catch (e) { cb(null); }
+  }
+  function lqSave(j) { lqOpen(function (db) { if (db) try { db.transaction('q', 'readwrite').objectStore('q').put(j); } catch (e) {} }); }
+  function lqDelDb(id) { lqOpen(function (db) { if (db) try { db.transaction('q', 'readwrite').objectStore('q').delete(id); } catch (e) {} }); }
+  function lqLoad() {
+    if (lqLoaded) { lqRun(); return; } lqLoaded = true;
+    lqOpen(function (db) {
+      if (!db) return;
+      try { var rq = db.transaction('q').objectStore('q').getAll();
+        rq.onsuccess = function () {
+          var day = new Date().toDateString(), old = LQ.slice();
+          (rq.result || []).forEach(function (j) {
+            if (j.state === 'ok' && new Date(j.id).toDateString() !== day) { lqDelDb(j.id); return; }   // done leads of earlier days: cleared
+            if (j.state === 'up') j.state = 'wait';
+            if (!old.some(function (x) { return x.id === j.id; })) LQ.push(j);
+          });
+          LQ.sort(function (a, b) { return a.id - b.id; }); lqDraw(); lqRun();
+        }; } catch (e) {}
+    });
+  }
+  function lqRun() {
+    if (lqBusy || !token) return;
+    var j = LQ.filter(function (x) { return x.state === 'wait'; })[0]; if (!j) { lqDraw(); return; }
+    lqBusy = true; j.state = 'up'; j.tries = (j.tries || 0) + 1; lqDraw();
+    google.script.run.withSuccessHandler(function (r) {
+      lqBusy = false;
+      var e = r.entry, k = staff.findIndex(function (x) { return x[0] === e[0]; }); if (k >= 0) staff[k] = e; else staff.unshift(e);
+      j.state = 'ok'; j.res = { key: e[0], name: e[1], msg: r.msg }; j.items = null; lqSave(j); lqDraw();
+      if (r.later && r.serial) {                 // Gemini reads his documents – shown on the lead's line
+        j.gem = '🤖 Gemini checking…'; lqDraw();
+        google.script.run.withSuccessHandler(function (g) {
+          j.gem = g.msg; if (g.name) { var i = staff.findIndex(function (x) { return x[0] === 'C' + r.serial; }); if (i >= 0) staff[i][1] = g.name; j.res.name = g.name; }
+          lqSave(j); lqDraw();
+        }).withFailureHandler(function () { j.gem = '⏳ Gemini check runs later'; lqSave(j); lqDraw(); }).docsRereadNow(token, r.serial);
+      }
+      lqRun();
+    }).withFailureHandler(function (e) {
+      lqBusy = false; var t = (e && e.message) || String(e);
+      if (/connection|network|fetch|timed? ?out|Network error/i.test(t) && j.tries < 30) { j.state = 'wait'; lqSave(j); lqDraw(); setTimeout(lqRun, 15000); }
+      else { j.state = 'err'; j.err = t; lqSave(j); lqDraw(); lqRun(); }
+    }).docsNewLead(token, j.items, j.extra);
+  }
+  function lqDraw() {
+    var bar = $('lqBar'), list = $('lqList'); if (!bar || !list) return;
+    var c = { wait: 0, up: 0, ok: 0, err: 0 }; LQ.forEach(function (x) { c[x.state] = (c[x.state] || 0) + 1; });
+    bar.classList.toggle('hide', !LQ.length); document.body.style.paddingBottom = LQ.length ? '64px' : '';
+    bar.innerHTML = '📤 Leads: ' + [c.up ? '⏳ uploading' : '', c.wait ? c.wait + ' waiting' : '', c.ok ? '✓ ' + c.ok + ' done' : '',
+      c.err ? '<b style="color:#F1948A">⚠ ' + c.err + ' need you</b>' : ''].filter(String).join(' · ') + ' <span style="float:right;opacity:.7">tap ›</span>';
+    list.innerHTML = LQ.length ? '<h4 class="sth">📤 Leads today (' + LQ.length + ')</h4>' + LQ.slice().reverse().map(function (j) {
+      var ic = (j.kinds || []).map(function (t) { return ICON[t] || '📎'; }).join(''), who = [j.extra && j.extra.job, j.extra && j.extra.mob].filter(Boolean).join(' · ');
+      var st = j.state === 'ok' ? '✓ ' + esc(j.res.key) + ' – ' + esc(j.res.name) : j.state === 'up' ? '⏳ uploading…' : j.state === 'wait' ? '… waiting' + (j.tries ? ' (no connection – tries again)' : '') : '⚠ ' + esc(j.err || '');
+      var btn = j.state === 'ok' ? '<button class="light" onclick="lqOpenLead(' + j.id + ')">Open</button>' :
+                j.state === 'err' ? '<button class="gold" onclick="lqFix(' + j.id + ')">✏️ Fix</button><button class="light" onclick="lqRetry(' + j.id + ')">↻</button>' : '';
+      return '<div class="lq q-' + j.state + '"><div><b>' + esc(j.at) + ' ' + ic + '</b> ' + esc(who) + '<div class="meta">' + st + (j.gem ? ' · ' + esc(j.gem) : '') + '</div></div><div class="lqb">' + btn + '</div></div>';
+    }).join('') + (c.ok ? '<button class="light" onclick="lqClear()">Clear the done ones</button>' : '') : '';
+  }
+  function lqFind(id) { return LQ.filter(function (x) { return x.id === id; })[0]; }
+  function lqShow() { show('lead'); var l = $('lqList'); if (l) l.scrollIntoView({ behavior: 'smooth' }); }
+  function lqOpenLead(id) { var j = lqFind(id); if (!j || !j.res) return; var k = staff.findIndex(function (x) { return x[0] === j.res.key; }); if (k >= 0) pick(k); }
+  function lqRetry(id) { var j = lqFind(id); if (!j || !j.items) return; j.state = 'wait'; j.tries = 0; j.err = ''; lqSave(j); lqDraw(); lqRun(); }
+  function lqFix(id) {           // back into the form: correct (e.g. type the name) and Create lead again
+    var j = lqFind(id); if (!j || !j.items) return;
+    LQ = LQ.filter(function (x) { return x !== j; }); lqDelDb(j.id);
+    openLead(); leadList = j.items.slice(); drawLead();
+    $('lmob').value = j.extra.mob || ''; $('ljob').value = j.extra.job || ''; $('lname').value = j.extra.name || ''; lqDraw();
+    msg('⚠ ' + (j.err || '') + ' – correct it (for example type the name) and tap Create lead again.', false);
+  }
+  function lqClear() { LQ.filter(function (x) { return x.state === 'ok'; }).forEach(function (x) { lqDelDb(x.id); }); LQ = LQ.filter(function (x) { return x.state !== 'ok'; }); lqDraw(); }
+  setInterval(function () { if (LQ.some(function (x) { return x.state === 'wait'; })) lqRun(); }, 30000);
 
   /* ---------- contact, profile, notes ---------- */
   /* 14-12: countries for mobile numbers – [code, name, min digits, max digits] (without the code, leading 0 dropped). Our staff countries first. */
