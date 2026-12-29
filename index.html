@@ -63,7 +63,11 @@
   .cbox i[data-h=nw] { left: -15px; top: -15px; } .cbox i[data-h=ne] { right: -15px; top: -15px; }
   .cbox i[data-h=sw] { left: -15px; bottom: -15px; } .cbox i[data-h=se] { right: -15px; bottom: -15px; }
   .ed svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-  .ed .qh { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; background: rgba(212,175,55,.35); border: 3px solid var(--gold); border-radius: 50%; touch-action: none; }
+  .ed .qh { position: absolute; width: 34px; height: 34px; margin: -20px 0 0 -20px; background: transparent; border: 3px solid var(--gold); border-radius: 50%; touch-action: none; box-shadow: 0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.6); }
+  .loupe { position: absolute; width: 120px; height: 120px; border-radius: 50%; border: 3px solid var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.6); background-repeat: no-repeat; background-color: #000; pointer-events: none; z-index: 5; }
+  .loupe:before, .loupe:after { content: ''; position: absolute; background: #FF1744; }
+  .loupe:before { left: 59px; top: 30px; width: 2px; height: 60px; } .loupe:after { top: 59px; left: 30px; height: 2px; width: 60px; }
+  .edopt { font-size: 13px; margin-top: 6px; display: flex; align-items: center; gap: 6px; } .edopt input { width: 18px; height: 18px; }
   .ed .qh:after { content: ''; position: absolute; left: 13px; top: 13px; width: 2px; height: 2px; background: #fff; box-shadow: 0 0 0 1px #000; }
   .edmsg { font-size: 12px; margin-top: 4px; } .edmsg.ok { color: #2E7D32; } .edmsg.no { color: #B26A00; }
   .step { font-size: 17px; font-weight: 700; margin: 4px 0 8px; }
@@ -117,7 +121,7 @@
 </style>
 </head>
 <body>
-<header><span>HNC HR<small class="ver" title="App version">v30</small><span id="busy" class="busy hide"><i></i><span id="busyT">Loading data…</span></span></span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button id="stBtn" class="hide" onclick="stHome()" title="Settlements">💼</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
+<header><span>HNC HR<small class="ver" title="App version">v31</small><span id="busy" class="busy hide"><i></i><span id="busyT">Loading data…</span></span></span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button id="stBtn" class="hide" onclick="stHome()" title="Settlements">💼</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
 <div id="ageLine" style="font-size:11px;color:#777;text-align:right;padding:2px 12px"></div>
 <main>
   <section id="login">
@@ -578,7 +582,8 @@
     c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     ed = { c: c, box: { x: .05, y: .05, w: .9, h: .9 } };
     if (scan.type !== 'Photo') {                       // 29-12: documents – find the card's 4 corners by itself, straighten on Done
-      var q = null; try { q = findCorners(c); } catch (e) {}
+      var q = null; try { q = findCorners(c); ed.bg = findCorners.bg; ed.wk = findCorners.wk; } catch (e) {}
+      if (q) q = qGrow(q, c.width, c.height, 3 / 85.6);   // 29-12 (user): 3 mm extra all round (QID = 85.6 mm wide) – never cut the card's edge
       ed.q = q || [[.04, .04], [.96, .04], [.96, .96], [.04, .96]]; ed.found = !!q;
     }
     edDraw();
@@ -616,12 +621,12 @@
   function edRotate() {
     var c = ed.c, o = document.createElement('canvas'); o.width = c.height; o.height = c.width;
     var g = o.getContext('2d'); g.translate(o.width, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0);
-    var b = ed.box, q = ed.q, f = ed.found; ed = { c: o, box: { x: 1 - b.y - b.h, y: b.x, w: b.h, h: b.w } };      // crop box turns with the picture
-    if (q) { q = q.map(function (p) { return [1 - p[1], p[0]]; }); ed.q = [q[3], q[0], q[1], q[2]]; ed.found = f; }   // corners turn too, still TL TR BR BL
+    var b = ed.box, q = ed.q, f = ed.found, bgk = [ed.bg, ed.wk]; ed = { c: o, box: { x: 1 - b.y - b.h, y: b.x, w: b.h, h: b.w } };      // crop box turns with the picture
+    if (q) { q = q.map(function (p) { return [1 - p[1], p[0]]; }); ed.q = [q[3], q[0], q[1], q[2]]; ed.found = f; ed.bg = bgk[0]; ed.wk = bgk[1]; }   // corners turn too, still TL TR BR BL
     edDraw();
   }
   function edDone() {
-    if (ed.q) { var w = warp(ed.c, ed.q); ed = null; enhance(w); scan.imgs.push(w); edNext(w); return; }
+    if (ed.q) { var w = warp(ed.c, ed.q); if (ed.wk && whiteOn()) whiten(w, ed.bg, ed.wk); ed = null; enhance(w); scan.imgs.push(w); edNext(w); return; }
     var c = ed.c, b = ed.box, o = document.createElement('canvas');
     o.width = Math.round(b.w * c.width); o.height = Math.round(b.h * c.height);
     o.getContext('2d').drawImage(c, Math.round(b.x * c.width), Math.round(b.y * c.height), o.width, o.height, 0, 0, o.width, o.height);
@@ -637,24 +642,63 @@
   /* ---------- 29-12: document corners – found by the phone itself (no add-on, ~5 KB), straightened like a scanner app ---------- */
   function qDraw() {
     var q = ed.q, pts = q.map(function (p) { return (p[0] * 1000).toFixed(1) + ',' + (p[1] * 1000).toFixed(1); }).join(' ');
-    $('scanPrev').innerHTML = '<div class="ed" id="ed"><img src="' + ed.c.toDataURL('image/jpeg', .8) + '">' +
+    ed.url = ed.c.toDataURL('image/jpeg', .85);
+    $('scanPrev').innerHTML = '<div class="ed" id="ed"><img src="' + ed.url + '">' +
       '<svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><path fill="rgba(0,0,0,.5)" fill-rule="evenodd" d="M0,0H1000V1000H0Z M' + pts.replace(/ /g, ' L') + ' Z"/>' +
       '<polygon points="' + pts + '" fill="none" stroke="#D4AF37" stroke-width="5" vector-effect="non-scaling-stroke"/></svg>' +
       q.map(function (p, i) { return '<div class="qh" data-i="' + i + '" style="left:' + p[0] * 100 + '%;top:' + p[1] * 100 + '%"></div>'; }).join('') + '</div>' +
-      '<div class="edmsg ' + (ed.found ? 'ok">✓ Corners placed – check them, drag one if it is off' : 'no">Card edges not found – drag the 4 corners onto the card') + '</div>';
+      '<div class="edmsg ' + (ed.found ? 'ok">✓ Corners placed – check them, drag one if it is off' : 'no">Card edges not found – drag the 4 corners onto the card') + '</div>' +
+      (ed.wk ? '<label class="edopt"><input type="checkbox" id="edWhite"' + (whiteOn() ? ' checked' : '') + ' onchange="whiteSet(this.checked)"> White edges – table / background around the card turns white</label>' : '');
     var wrap = $('ed');
     Array.prototype.forEach.call(wrap.querySelectorAll('.qh'), function (h) {
       h.addEventListener('pointerdown', function (e) {
         e.preventDefault(); var i = +h.getAttribute('data-i'), r = wrap.getBoundingClientRect(); h.setPointerCapture(e.pointerId);
+        var lp = document.createElement('div'); lp.className = 'loupe'; lp.style.backgroundImage = 'url(' + ed.url + ')'; wrap.appendChild(lp);
+        var Z = 3, look = function () {                    // 29-12: magnifier above the finger – see exactly where the corner sits
+          var px = ed.q[i][0] * r.width, py = ed.q[i][1] * r.height, top = py - 160; if (top < -r.top + 4) top = py + 40;
+          lp.style.left = clamp(px - 60, -10, r.width - 110) + 'px'; lp.style.top = top + 'px';
+          lp.style.backgroundSize = (r.width * Z) + 'px ' + (r.height * Z) + 'px'; lp.style.backgroundPosition = (60 - px * Z) + 'px ' + (60 - py * Z) + 'px';
+        };
+        look();
         h.onpointermove = function (ev) {
-          ed.q[i] = [clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)];
+          ed.q[i] = [clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)]; look();
           h.style.left = ed.q[i][0] * 100 + '%'; h.style.top = ed.q[i][1] * 100 + '%';
           var pt = ed.q.map(function (p) { return (p[0] * 1000).toFixed(1) + ',' + (p[1] * 1000).toFixed(1); }).join(' ');
           wrap.querySelector('polygon').setAttribute('points', pt); wrap.querySelector('path').setAttribute('d', 'M0,0H1000V1000H0Z M' + pt.replace(/ /g, ' L') + ' Z');
         };
-        h.onpointerup = h.onpointercancel = function () { h.onpointermove = null; };
+        h.onpointerup = h.onpointercancel = function () { h.onpointermove = null; if (lp.parentNode) lp.parentNode.removeChild(lp); };
       });
     });
+  }
+  function whiteOn() { try { return localStorage.getItem('hncWhite') !== '0'; } catch (e) { return true; } }
+  function whiteSet(v) { try { localStorage.setItem('hncWhite', v ? '1' : '0'); } catch (e) {} }
+  /** move each side of the four-sided area outwards by ratio × card width (3 mm on a QID), corners clamped to the picture */
+  function qGrow(q, W, H, ratio) {
+    var P = q.map(function (p) { return [p[0] * W, p[1] * H]; }), L = function (a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+    var d = ratio * (L(P[0], P[1]) + L(P[3], P[2])) / 2, S = [];
+    for (var i = 0; i < 4; i++) { var a = P[i], b = P[(i + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1, nx = dy / n * d, ny = -dx / n * d;
+      S.push([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny]]); }          // TL→TR→BR→BL runs clockwise on screen: (dy, −dx) points outwards
+    return [0, 1, 2, 3].map(function (i) {
+      var s1 = S[(i + 3) % 4], s2 = S[i], x1 = s1[0][0], y1 = s1[0][1], x2 = s1[1][0], y2 = s1[1][1], x3 = s2[0][0], y3 = s2[0][1], x4 = s2[1][0], y4 = s2[1][1];
+      var den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4), x, y;
+      if (Math.abs(den) < 1e-6) { x = x3; y = y3; } else { var t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den; x = x1 + t * (x2 - x1); y = y1 + t * (y2 - y1); }
+      return [clamp(x / W, 0, 1), clamp(y / H, 0, 1)];
+    });
+  }
+  /** 29-12 (user): background left in the outer band (the 3 mm + a bit) turns white – only table-coloured pixels joined to the picture's edge,
+      so dark print on the card (text, lines) is never touched */
+  function whiten(c, bg, wk) {
+    try {
+      var g = c.getContext('2d'), W = c.width, H = c.height, d = g.getImageData(0, 0, W, H), p = d.data, band = Math.round(Math.min(W * .09, H * .2)), w2 = wk * wk;
+      var seen = new Uint8Array(W * H), st = new Int32Array(W * H), top = 0;
+      var like = function (j) { var i = j * 4, best = 1e9; for (var k = 0; k < 4; k++) { var dr = p[i] - bg[k][0], dg = p[i + 1] - bg[k][1], db = p[i + 2] - bg[k][2], e = dr * dr + dg * dg + db * db; if (e < best) best = e; } return best < w2; };
+      var inBand = function (x, y) { return x < band || x >= W - band || y < band || y >= H - band; };
+      var push = function (x, y) { var j = y * W + x; if (!seen[j] && inBand(x, y) && like(j)) { seen[j] = 1; st[top++] = j; } };
+      for (var x = 0; x < W; x++) { push(x, 0); push(x, H - 1); } for (var y = 0; y < H; y++) { push(0, y); push(W - 1, y); }
+      while (top) { var j = st[--top], jx = j % W, jy = (j / W) | 0, i = j * 4; p[i] = p[i + 1] = p[i + 2] = 255;
+        if (jx > 0) push(jx - 1, jy); if (jx < W - 1) push(jx + 1, jy); if (jy > 0) push(jx, jy - 1); if (jy < H - 1) push(jx, jy + 1); }
+      g.putImageData(d, 0, 0);
+    } catch (e) {}
   }
   /** Card vs background: the background colour is read from the picture's edges (each side separately); pixels far from it are the card.
       Largest such area → its 4 extreme corners. Returns null when unsure (then the user drags the corners). */
@@ -666,7 +710,7 @@
       var m = function (a) { a.sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }; return [m(r), m(gg), m(b)]; }
     var sides = [[], [], [], []], x, y, i;
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) { i = y * W + x; if (y < bw) sides[0].push(i); if (y >= H - bw) sides[1].push(i); if (x < bw) sides[2].push(i); if (x >= W - bw) sides[3].push(i); }
-    var bg = sides.map(med), D = new Float32Array(N), hist = new Array(256).fill(0);
+    var bg = sides.map(med), D = new Float32Array(N), hist = new Array(256).fill(0); findCorners.bg = bg; findCorners.wk = 0;
     for (i = 0; i < N; i++) {
       var r = p[i * 4], gr = p[i * 4 + 1], b = p[i * 4 + 2], best = 1e9;
       for (var s2 = 0; s2 < 4; s2++) { var dr = r - bg[s2][0], dg = gr - bg[s2][1], db = b - bg[s2][2], d = dr * dr + dg * dg + db * db; if (d < best) best = d; }
@@ -676,6 +720,7 @@
     for (i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; var wF = N - wB; if (!wF) break; sB += i * hist[i]; var mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > mx) { mx = v; th = th2 = i; } else if (v === mx) th2 = i; }
     th = (th + th2) / 2;                                         // middle of a flat best range (very clean photos)
     if (th < 18) return null;                                   // card and background look the same
+    findCorners.wk = Math.max(20, th * .35);
     var F = new Uint8Array(N); for (i = 0; i < N; i++) F[i] = D[i] > th ? 1 : 0;
     function morph(A, grow) { var B = new Uint8Array(N); for (var yy = 0; yy < H; yy++) for (var xx = 0; xx < W; xx++) { var o = grow ? 0 : 1;
       for (var dy = -2; dy <= 2 && o === (grow ? 0 : 1); dy++) for (var dx = -2; dx <= 2; dx++) { var X = xx + dx, Y = yy + dy, v = (X < 0 || Y < 0 || X >= W || Y >= H) ? 0 : A[Y * W + X]; if (grow ? v : !v) { o = grow ? 1 : 0; break; } }
