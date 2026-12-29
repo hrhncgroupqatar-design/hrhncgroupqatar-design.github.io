@@ -65,6 +65,10 @@
   .ed svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
   .ed .qh { position: absolute; width: 34px; height: 34px; margin: -20px 0 0 -20px; background: transparent; border: 3px solid var(--gold); border-radius: 50%; touch-action: none; box-shadow: 0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.6); }
   .ed.edq { overflow: visible; margin: 20px 18px; }
+  .ed .qe { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 6px; background: rgba(255,255,255,.85); border: 3px solid var(--gold); touch-action: none; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+  .cbox i[data-h=n], .cbox i[data-h=s], .cbox i[data-h=e], .cbox i[data-h=w] { width: 24px; height: 24px; border-radius: 6px; background: #fff; border-color: var(--gold); }
+  .cbox i[data-h=n] { left: 50%; top: -12px; margin-left: -12px; } .cbox i[data-h=s] { left: 50%; bottom: -12px; margin-left: -12px; }
+  .cbox i[data-h=w] { top: 50%; left: -12px; margin-top: -12px; } .cbox i[data-h=e] { top: 50%; right: -12px; margin-top: -12px; }
   .loupe { position: fixed; width: 120px; height: 120px; border-radius: 50%; border: 3px solid var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.6); background-repeat: no-repeat; background-color: #000; pointer-events: none; z-index: 5; }
   .loupe:before, .loupe:after { content: ''; position: absolute; background: #FF1744; }
   .loupe:before { left: 59px; top: 30px; width: 2px; height: 60px; } .loupe:after { top: 59px; left: 30px; height: 2px; width: 60px; }
@@ -122,7 +126,7 @@
 </style>
 </head>
 <body>
-<header><span>HNC HR<small class="ver" title="App version">v33</small><span id="busy" class="busy hide"><i></i><span id="busyT">Loading data…</span></span></span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button id="stBtn" class="hide" onclick="stHome()" title="Settlements">💼</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
+<header><span>HNC HR<small class="ver" title="App version">v34</small><span id="busy" class="busy hide"><i></i><span id="busyT">Loading data…</span></span></span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button id="stBtn" class="hide" onclick="stHome()" title="Settlements">💼</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
 <div id="ageLine" style="font-size:11px;color:#777;text-align:right;padding:2px 12px"></div>
 <main>
   <section id="login">
@@ -604,14 +608,14 @@
       ed.q = q || [[.04, .04], [.96, .04], [.96, .96], [.04, .96]]; ed.found = !!q;
     }
     edDraw();
-    $('scanStep').textContent = (ICON[scan.type] || (scan.type === 'Signed offer' ? '📄' : '')) + ' ' + scan.type + (scan.single && scan.total > 1 ? ' – page ' + (scan.total - scan.pages.length) + ' of ' + scan.total : '') + (TWO[scan.type] ? ' – ' + side() : '') + (ed.q ? ': check the 4 corners' : ': drag the corners to crop');
+    $('scanStep').textContent = (ICON[scan.type] || (scan.type === 'Signed offer' ? '📄' : '')) + ' ' + scan.type + (scan.single && scan.total > 1 ? ' – page ' + (scan.total - scan.pages.length) + ' of ' + scan.total : '') + (TWO[scan.type] ? ' – ' + side() : '') + (ed.q ? ': check the 4 corners' : ': drag a corner or side to crop');
     $('scanBtns').innerHTML = '<button class="light" onclick="edRotate()">↻ Rotate</button>' + (scan.single ? '<button class="light" onclick="pageSkip()">✕ Skip</button>' : '<button class="light" onclick="camera()">↺ Retake</button>') +
-      (ed.q ? '<button class="light" onclick="edWhole()">⬜ No border</button>' : '') + '<button class="gold" onclick="edDone()">✓ Done</button>';
+      '<button class="light" onclick="edWhole()">⬜ No border</button><button class="gold" onclick="edDone()">✓ Done</button>';
   }
   function edDraw() {
     ed.url = null; if (ed.q) { qDraw(); return; }
     $('scanPrev').innerHTML = '<div class="ed" id="ed"><img src="' + ed.c.toDataURL('image/jpeg', .8) + '"><div class="cbox" id="cbox">' +
-      '<i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>';
+      '<i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><i data-h="n"></i><i data-h="s"></i><i data-h="w"></i><i data-h="e"></i></div></div>';
     edBox(); edBind();
   }
   function edBox() { var b = ed.box, s = $('cbox').style; s.left = b.x * 100 + '%'; s.top = b.y * 100 + '%'; s.width = b.w * 100 + '%'; s.height = b.h * 100 + '%'; }
@@ -622,7 +626,8 @@
       e.preventDefault();
       var h = e.target.getAttribute('data-h') || 'move', r = wrap.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, b = ed.box, M = .1;
       box.setPointerCapture(e.pointerId);
-      var look = function () { if (h === 'move') return; var n = ed.box; loupe(h.indexOf('e') >= 0 ? n.x + n.w : n.x, h.indexOf('s') >= 0 ? n.y + n.h : n.y); };
+      var look = function () { if (h === 'move') return; var n = ed.box;
+        loupe(h.indexOf('e') >= 0 ? n.x + n.w : h.indexOf('w') >= 0 ? n.x : n.x + n.w / 2, h.indexOf('s') >= 0 ? n.y + n.h : h.indexOf('n') >= 0 ? n.y : n.y + n.h / 2); };
       look();
       box.onpointermove = function (ev) {
         var dx = (ev.clientX - x0) / r.width, dy = (ev.clientY - y0) / r.height, n = { x: b.x, y: b.y, w: b.w, h: b.h };
@@ -671,24 +676,37 @@
     $('scanPrev').innerHTML = '<div class="ed edq" id="ed"><img src="' + ed.url + '">' +
       '<svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><path fill="rgba(0,0,0,.5)" fill-rule="evenodd" d="M0,0H1000V1000H0Z M' + pts.replace(/ /g, ' L') + ' Z"/>' +
       '<polygon points="' + pts + '" fill="none" stroke="#D4AF37" stroke-width="5" vector-effect="non-scaling-stroke"/></svg>' +
-      q.map(function (p, i) { return '<div class="qh" data-i="' + i + '" style="left:' + p[0] * 100 + '%;top:' + p[1] * 100 + '%"></div>'; }).join('') + '</div>' +
-      '<div class="edmsg ' + (ed.whole ? 'ok">⬜ Whole picture – nothing cut' : ed.found ? 'ok">✓ Corners placed – check them, drag one if it is off' : 'no">Card edges not found – drag the 4 corners onto the card') + '</div>' +
+      q.map(function (p, i) { return '<div class="qh" data-i="' + i + '"></div><div class="qe" data-e="' + i + '"></div>'; }).join('') + '</div>' +
+      '<div class="edmsg ' + (ed.whole ? 'ok">⬜ Whole picture – nothing cut' : ed.found ? 'ok">✓ Corners placed – check them, drag a corner or side if it is off' : 'no">Card edges not found – drag the corners / sides onto the card') + '</div>' +
       (ed.wk && !ed.whole ? '<label class="edopt"><input type="checkbox" id="edWhite"' + (whiteOn() ? ' checked' : '') + ' onchange="whiteSet(this.checked)"> White edges – table / background around the card turns white</label>' : '');
     var wrap = $('ed');
-    Array.prototype.forEach.call(wrap.querySelectorAll('.qh'), function (h) {
+    qMarks(wrap);
+    Array.prototype.forEach.call(wrap.querySelectorAll('.qh,.qe'), function (h) {
       h.addEventListener('pointerdown', function (e) {
-        e.preventDefault(); var i = +h.getAttribute('data-i'), r = wrap.getBoundingClientRect(); h.setPointerCapture(e.pointerId);
-        var look = function () { loupe(ed.q[i][0], ed.q[i][1]); };      // 29-12: magnifier above the finger – see exactly where the corner sits
+        e.preventDefault(); var r = wrap.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, q0 = ed.q.map(function (p) { return p.slice(); }); h.setPointerCapture(e.pointerId);
+        var ci = h.classList.contains('qh') ? +h.getAttribute('data-i') : -1, ei = ci < 0 ? +h.getAttribute('data-e') : -1;
+        var look = function () {                                  // magnifier on the corner / on the middle of the side
+          if (ci >= 0) loupe(ed.q[ci][0], ed.q[ci][1]); else { var a = ed.q[ei], b = ed.q[(ei + 1) % 4]; loupe((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } };
         look();
         h.onpointermove = function (ev) {
-          ed.q[i] = [clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)]; ed.whole = false; look();
-          h.style.left = ed.q[i][0] * 100 + '%'; h.style.top = ed.q[i][1] * 100 + '%';
-          var pt = ed.q.map(function (p) { return (p[0] * 1000).toFixed(1) + ',' + (p[1] * 1000).toFixed(1); }).join(' ');
-          wrap.querySelector('polygon').setAttribute('points', pt); wrap.querySelector('path').setAttribute('d', 'M0,0H1000V1000H0Z M' + pt.replace(/ /g, ' L') + ' Z');
+          if (ci >= 0) ed.q[ci] = [clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)];
+          else {                                                  // 29-12 (user): drag a SIDE – both its corners move together
+            var dx = (ev.clientX - x0) / r.width, dy = (ev.clientY - y0) / r.height;
+            [ei, (ei + 1) % 4].forEach(function (k) { ed.q[k] = [clamp(q0[k][0] + dx, 0, 1), clamp(q0[k][1] + dy, 0, 1)]; });
+          }
+          ed.whole = false; qMarks(wrap); look();
         };
         h.onpointerup = h.onpointercancel = function () { h.onpointermove = null; loupeHide(); };
       });
     });
+  }
+  /** place the 4 corner rings, the 4 side handles, the outline and the dark outside */
+  function qMarks(wrap) {
+    var q = ed.q, pt = q.map(function (p) { return (p[0] * 1000).toFixed(1) + ',' + (p[1] * 1000).toFixed(1); }).join(' ');
+    wrap.querySelector('polygon').setAttribute('points', pt); wrap.querySelector('path').setAttribute('d', 'M0,0H1000V1000H0Z M' + pt.replace(/ /g, ' L') + ' Z');
+    Array.prototype.forEach.call(wrap.querySelectorAll('.qh'), function (h) { var p = q[+h.getAttribute('data-i')]; h.style.left = p[0] * 100 + '%'; h.style.top = p[1] * 100 + '%'; });
+    Array.prototype.forEach.call(wrap.querySelectorAll('.qe'), function (h) { var i = +h.getAttribute('data-e'), a = q[i], b = q[(i + 1) % 4];
+      h.style.left = (a[0] + b[0]) * 50 + '%'; h.style.top = (a[1] + b[1]) * 50 + '%'; });
   }
   /** 29-12: magnifier on top of the page (never cut off by the picture's edge): above the finger, below it when there is no room */
   var LP = null;
@@ -703,7 +721,7 @@
   }
   function loupeHide() { if (LP && LP.parentNode) LP.parentNode.removeChild(LP); LP = null; }
   /** 29-12 (user): "No border" = keep the whole picture */
-  function edWhole() { if (!ed || !ed.q) return; ed.q = [[0, 0], [1, 0], [1, 1], [0, 1]]; ed.found = false; ed.whole = true; qDraw(); }
+  function edWhole() { if (!ed) return; if (!ed.q) { ed.box = { x: 0, y: 0, w: 1, h: 1 }; edBox(); return; } ed.q = [[0, 0], [1, 0], [1, 1], [0, 1]]; ed.found = false; ed.whole = true; qDraw(); }
   function whiteOn() { try { return localStorage.getItem('hncWhite') !== '0'; } catch (e) { return true; } }
   function whiteSet(v) { try { localStorage.setItem('hncWhite', v ? '1' : '0'); } catch (e) {} }
   /** move each side of the four-sided area outwards by ratio × card width (3 mm on a QID), corners clamped to the picture */
