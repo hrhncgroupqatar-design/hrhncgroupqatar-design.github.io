@@ -64,7 +64,8 @@
   .cbox i[data-h=sw] { left: -15px; bottom: -15px; } .cbox i[data-h=se] { right: -15px; bottom: -15px; }
   .ed svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
   .ed .qh { position: absolute; width: 34px; height: 34px; margin: -20px 0 0 -20px; background: transparent; border: 3px solid var(--gold); border-radius: 50%; touch-action: none; box-shadow: 0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.6); }
-  .loupe { position: absolute; width: 120px; height: 120px; border-radius: 50%; border: 3px solid var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.6); background-repeat: no-repeat; background-color: #000; pointer-events: none; z-index: 5; }
+  .ed.edq { overflow: visible; margin: 20px 18px; }
+  .loupe { position: fixed; width: 120px; height: 120px; border-radius: 50%; border: 3px solid var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.6); background-repeat: no-repeat; background-color: #000; pointer-events: none; z-index: 5; }
   .loupe:before, .loupe:after { content: ''; position: absolute; background: #FF1744; }
   .loupe:before { left: 59px; top: 30px; width: 2px; height: 60px; } .loupe:after { top: 59px; left: 30px; height: 2px; width: 60px; }
   .edopt { font-size: 13px; margin-top: 6px; display: flex; align-items: center; gap: 6px; } .edopt input { width: 18px; height: 18px; }
@@ -121,7 +122,7 @@
 </style>
 </head>
 <body>
-<header><span>HNC HR<small class="ver" title="App version">v32</small><span id="busy" class="busy hide"><i></i><span id="busyT">Loading data…</span></span></span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button id="stBtn" class="hide" onclick="stHome()" title="Settlements">💼</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
+<header><span>HNC HR<small class="ver" title="App version">v33</small><span id="busy" class="busy hide"><i></i><span id="busyT">Loading data…</span></span></span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button id="stBtn" class="hide" onclick="stHome()" title="Settlements">💼</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
 <div id="ageLine" style="font-size:11px;color:#777;text-align:right;padding:2px 12px"></div>
 <main>
   <section id="login">
@@ -608,7 +609,7 @@
       (ed.q ? '<button class="light" onclick="edWhole()">⬜ No border</button>' : '') + '<button class="gold" onclick="edDone()">✓ Done</button>';
   }
   function edDraw() {
-    if (ed.q) { qDraw(); return; }
+    ed.url = null; if (ed.q) { qDraw(); return; }
     $('scanPrev').innerHTML = '<div class="ed" id="ed"><img src="' + ed.c.toDataURL('image/jpeg', .8) + '"><div class="cbox" id="cbox">' +
       '<i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>';
     edBox(); edBind();
@@ -621,6 +622,8 @@
       e.preventDefault();
       var h = e.target.getAttribute('data-h') || 'move', r = wrap.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, b = ed.box, M = .1;
       box.setPointerCapture(e.pointerId);
+      var look = function () { if (h === 'move') return; var n = ed.box; loupe(h.indexOf('e') >= 0 ? n.x + n.w : n.x, h.indexOf('s') >= 0 ? n.y + n.h : n.y); };
+      look();
       box.onpointermove = function (ev) {
         var dx = (ev.clientX - x0) / r.width, dy = (ev.clientY - y0) / r.height, n = { x: b.x, y: b.y, w: b.w, h: b.h };
         if (h === 'move') { n.x = clamp(b.x + dx, 0, 1 - b.w); n.y = clamp(b.y + dy, 0, 1 - b.h); }
@@ -630,9 +633,9 @@
           if (h.indexOf('n') >= 0) { n.y = clamp(b.y + dy, 0, b.y + b.h - M); n.h = b.y + b.h - n.y; }
           if (h.indexOf('s') >= 0) n.h = clamp(b.h + dy, M, 1 - b.y);
         }
-        ed.box = n; edBox();
+        ed.box = n; edBox(); look();
       };
-      box.onpointerup = box.onpointercancel = function () { box.onpointermove = null; };
+      box.onpointerup = box.onpointercancel = function () { box.onpointermove = null; loupeHide(); };
     });
   }
   function edRotate() {
@@ -665,7 +668,7 @@
   function qDraw() {
     var q = ed.q, pts = q.map(function (p) { return (p[0] * 1000).toFixed(1) + ',' + (p[1] * 1000).toFixed(1); }).join(' ');
     ed.url = ed.c.toDataURL('image/jpeg', .85);
-    $('scanPrev').innerHTML = '<div class="ed" id="ed"><img src="' + ed.url + '">' +
+    $('scanPrev').innerHTML = '<div class="ed edq" id="ed"><img src="' + ed.url + '">' +
       '<svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><path fill="rgba(0,0,0,.5)" fill-rule="evenodd" d="M0,0H1000V1000H0Z M' + pts.replace(/ /g, ' L') + ' Z"/>' +
       '<polygon points="' + pts + '" fill="none" stroke="#D4AF37" stroke-width="5" vector-effect="non-scaling-stroke"/></svg>' +
       q.map(function (p, i) { return '<div class="qh" data-i="' + i + '" style="left:' + p[0] * 100 + '%;top:' + p[1] * 100 + '%"></div>'; }).join('') + '</div>' +
@@ -675,12 +678,7 @@
     Array.prototype.forEach.call(wrap.querySelectorAll('.qh'), function (h) {
       h.addEventListener('pointerdown', function (e) {
         e.preventDefault(); var i = +h.getAttribute('data-i'), r = wrap.getBoundingClientRect(); h.setPointerCapture(e.pointerId);
-        var lp = document.createElement('div'); lp.className = 'loupe'; lp.style.backgroundImage = 'url(' + ed.url + ')'; wrap.appendChild(lp);
-        var Z = 3, look = function () {                    // 29-12: magnifier above the finger – see exactly where the corner sits
-          var px = ed.q[i][0] * r.width, py = ed.q[i][1] * r.height, top = py - 160; if (top < -r.top + 4) top = py + 40;
-          lp.style.left = clamp(px - 60, -10, r.width - 110) + 'px'; lp.style.top = top + 'px';
-          lp.style.backgroundSize = (r.width * Z) + 'px ' + (r.height * Z) + 'px'; lp.style.backgroundPosition = (60 - px * Z) + 'px ' + (60 - py * Z) + 'px';
-        };
+        var look = function () { loupe(ed.q[i][0], ed.q[i][1]); };      // 29-12: magnifier above the finger – see exactly where the corner sits
         look();
         h.onpointermove = function (ev) {
           ed.q[i] = [clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)]; ed.whole = false; look();
@@ -688,10 +686,22 @@
           var pt = ed.q.map(function (p) { return (p[0] * 1000).toFixed(1) + ',' + (p[1] * 1000).toFixed(1); }).join(' ');
           wrap.querySelector('polygon').setAttribute('points', pt); wrap.querySelector('path').setAttribute('d', 'M0,0H1000V1000H0Z M' + pt.replace(/ /g, ' L') + ' Z');
         };
-        h.onpointerup = h.onpointercancel = function () { h.onpointermove = null; if (lp.parentNode) lp.parentNode.removeChild(lp); };
+        h.onpointerup = h.onpointercancel = function () { h.onpointermove = null; loupeHide(); };
       });
     });
   }
+  /** 29-12: magnifier on top of the page (never cut off by the picture's edge): above the finger, below it when there is no room */
+  var LP = null;
+  function loupe(nx, ny) {
+    var wrap = $('ed'); if (!wrap || !ed) return; var r = wrap.getBoundingClientRect(), Z = 3;
+    if (!LP) { LP = document.createElement('div'); LP.className = 'loupe'; document.body.appendChild(LP); }
+    if (!ed.url) ed.url = ed.c.toDataURL('image/jpeg', .85);
+    LP.style.backgroundImage = 'url(' + ed.url + ')';
+    var px = r.left + nx * r.width, py = r.top + ny * r.height, top = py - 175; if (top < 4) top = py + 55;
+    LP.style.left = clamp(px - 63, 4, window.innerWidth - 130) + 'px'; LP.style.top = Math.min(top, window.innerHeight - 130) + 'px';
+    LP.style.backgroundSize = (r.width * Z) + 'px ' + (r.height * Z) + 'px'; LP.style.backgroundPosition = (60 - nx * r.width * Z) + 'px ' + (60 - ny * r.height * Z) + 'px';
+  }
+  function loupeHide() { if (LP && LP.parentNode) LP.parentNode.removeChild(LP); LP = null; }
   /** 29-12 (user): "No border" = keep the whole picture */
   function edWhole() { if (!ed || !ed.q) return; ed.q = [[0, 0], [1, 0], [1, 1], [0, 1]]; ed.found = false; ed.whole = true; qDraw(); }
   function whiteOn() { try { return localStorage.getItem('hncWhite') !== '0'; } catch (e) { return true; } }
