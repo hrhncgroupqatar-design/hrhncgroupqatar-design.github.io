@@ -121,7 +121,7 @@
 </style>
 </head>
 <body>
-<header><span>HNC HR<small class="ver" title="App version">v31</small><span id="busy" class="busy hide"><i></i><span id="busyT">Loading data…</span></span></span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button id="stBtn" class="hide" onclick="stHome()" title="Settlements">💼</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
+<header><span>HNC HR<small class="ver" title="App version">v32</small><span id="busy" class="busy hide"><i></i><span id="busyT">Loading data…</span></span></span><span><button id="inboxBtn" class="hide" onclick="openInbox()">📥 Inbox</button> <button id="stBtn" class="hide" onclick="stHome()" title="Settlements">💼</button> <button onclick="openRecent()">🕘</button> <button onclick="refreshList()" title="Reload staff list">↻</button> <button onclick="logout()" title="Log out">⎋</button></span></header>
 <div id="ageLine" style="font-size:11px;color:#777;text-align:right;padding:2px 12px"></div>
 <main>
   <section id="login">
@@ -476,6 +476,7 @@
     if (!files.length) return;
     if (curType === 'Photo' || curType === 'Signed offer') files = files.slice(0, 1);
     if (leadPick) { leadFiles(files); return; }
+    if (EDQ[curType]) { var sp = pageSplit(files); if (sp.imgs.length) pageStart(sp.imgs, curType, 'person'); files = sp.rest; if (!files.length) return; }
     var t = curType, left = files.length; msg('Preparing…', true);
     files.forEach(function (f) {
       prep(f, t === 'Photo' ? 900 : 1800, function (item) { item.type = t; basketAdd(item); if (--left === 0) msg('Added. Add more, or ⬆ Upload all.', true); }, t !== 'Photo');
@@ -573,6 +574,21 @@
     img.src = URL.createObjectURL(f);
   }
   function scanRetake() { scanStart(scan.type, scan.target); }
+  /* 29-12 (user): CV / Other / Signed offer PICTURES also go through the corner screen, one page after the other (PDF / Word files go as before) */
+  var EDQ = { 'CV': 1, 'Other': 1, 'Signed offer': 1 };
+  function pageSplit(fs) { return { imgs: fs.filter(function (f) { return f.type.indexOf('image/') === 0; }), rest: fs.filter(function (f) { return f.type.indexOf('image/') !== 0; }) }; }
+  function pageStart(list, t, target) {
+    scan = { type: t, target: target, imgs: [], pages: list.slice(), total: list.length, single: true };
+    $('scanPrev').innerHTML = ''; $('scanBtns').innerHTML = ''; $('scanBox').classList.remove('hide');
+    $(target === 'lead' ? 'leadItems' : 'mainBtns').insertAdjacentElement(target === 'lead' ? 'afterend' : 'beforebegin', $('scanBox'));
+    pageNext();
+  }
+  function pageNext() {
+    var f = scan.pages.shift();
+    if (!f) { var tg = scan.target; scanCancel(); msg(tg === 'lead' ? '' : 'Added. Add more, or ⬆ Upload all.', true); return; }
+    camGot(f);
+  }
+  function pageSkip() { if (scan && scan.single) { ed = null; pageNext(); } }
 
   /* ---------- quick crop + rotate for each side ---------- */
   var ed = null;
@@ -587,8 +603,9 @@
       ed.q = q || [[.04, .04], [.96, .04], [.96, .96], [.04, .96]]; ed.found = !!q;
     }
     edDraw();
-    $('scanStep').textContent = (ICON[scan.type] || '') + ' ' + scan.type + (TWO[scan.type] ? ' – ' + side() : '') + (ed.q ? ': check the 4 corners' : ': drag the corners to crop');
-    $('scanBtns').innerHTML = '<button class="light" onclick="edRotate()">↻ Rotate</button><button class="light" onclick="camera()">↺ Retake</button><button class="gold" onclick="edDone()">✓ Done</button>';
+    $('scanStep').textContent = (ICON[scan.type] || (scan.type === 'Signed offer' ? '📄' : '')) + ' ' + scan.type + (scan.single && scan.total > 1 ? ' – page ' + (scan.total - scan.pages.length) + ' of ' + scan.total : '') + (TWO[scan.type] ? ' – ' + side() : '') + (ed.q ? ': check the 4 corners' : ': drag the corners to crop');
+    $('scanBtns').innerHTML = '<button class="light" onclick="edRotate()">↻ Rotate</button>' + (scan.single ? '<button class="light" onclick="pageSkip()">✕ Skip</button>' : '<button class="light" onclick="camera()">↺ Retake</button>') +
+      (ed.q ? '<button class="light" onclick="edWhole()">⬜ No border</button>' : '') + '<button class="gold" onclick="edDone()">✓ Done</button>';
   }
   function edDraw() {
     if (ed.q) { qDraw(); return; }
@@ -626,13 +643,18 @@
     edDraw();
   }
   function edDone() {
-    if (ed.q) { var w = warp(ed.c, ed.q); if (ed.wk && whiteOn()) whiten(w, ed.bg, ed.wk); ed = null; enhance(w); scan.imgs.push(w); edNext(w); return; }
+    if (ed.q) { var w = ed.whole ? ed.c : warp(ed.c, ed.q); if (ed.wk && !ed.whole && whiteOn()) whiten(w, ed.bg, ed.wk); ed = null; enhance(w); scan.imgs.push(w); edNext(w); return; }
     var c = ed.c, b = ed.box, o = document.createElement('canvas');
     o.width = Math.round(b.w * c.width); o.height = Math.round(b.h * c.height);
     o.getContext('2d').drawImage(c, Math.round(b.x * c.width), Math.round(b.y * c.height), o.width, o.height, 0, 0, o.width, o.height);
     ed = null; if (scan.type !== 'Photo') enhance(o); scan.imgs.push(o); edNext(o);
   }
   function edNext(o) {
+    if (scan.single) {                                  // CV / Other page → its own item, then the next page
+      var it = { type: scan.type, mime: 'image/jpeg', name: scan.type + '.jpg', b64: stitch([o], 1400), sides: 1 };
+      if (scan.target === 'lead') { leadList.push(it); drawLead(); } else basketAdd(it);
+      scan.imgs = []; pageNext(); return;
+    }
     if (TWO[scan.type] && scan.imgs.length === 1) {
       $('scanPrev').innerHTML = '<div class="meta">Front ✓</div><img src="' + o.toDataURL('image/jpeg', .7) + '">';
       $('scanStep').textContent = (ICON[scan.type] || '') + ' ' + scan.type + ' – now turn it over: BACK side';
@@ -647,8 +669,8 @@
       '<svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><path fill="rgba(0,0,0,.5)" fill-rule="evenodd" d="M0,0H1000V1000H0Z M' + pts.replace(/ /g, ' L') + ' Z"/>' +
       '<polygon points="' + pts + '" fill="none" stroke="#D4AF37" stroke-width="5" vector-effect="non-scaling-stroke"/></svg>' +
       q.map(function (p, i) { return '<div class="qh" data-i="' + i + '" style="left:' + p[0] * 100 + '%;top:' + p[1] * 100 + '%"></div>'; }).join('') + '</div>' +
-      '<div class="edmsg ' + (ed.found ? 'ok">✓ Corners placed – check them, drag one if it is off' : 'no">Card edges not found – drag the 4 corners onto the card') + '</div>' +
-      (ed.wk ? '<label class="edopt"><input type="checkbox" id="edWhite"' + (whiteOn() ? ' checked' : '') + ' onchange="whiteSet(this.checked)"> White edges – table / background around the card turns white</label>' : '');
+      '<div class="edmsg ' + (ed.whole ? 'ok">⬜ Whole picture – nothing cut' : ed.found ? 'ok">✓ Corners placed – check them, drag one if it is off' : 'no">Card edges not found – drag the 4 corners onto the card') + '</div>' +
+      (ed.wk && !ed.whole ? '<label class="edopt"><input type="checkbox" id="edWhite"' + (whiteOn() ? ' checked' : '') + ' onchange="whiteSet(this.checked)"> White edges – table / background around the card turns white</label>' : '');
     var wrap = $('ed');
     Array.prototype.forEach.call(wrap.querySelectorAll('.qh'), function (h) {
       h.addEventListener('pointerdown', function (e) {
@@ -661,7 +683,7 @@
         };
         look();
         h.onpointermove = function (ev) {
-          ed.q[i] = [clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)]; look();
+          ed.q[i] = [clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)]; ed.whole = false; look();
           h.style.left = ed.q[i][0] * 100 + '%'; h.style.top = ed.q[i][1] * 100 + '%';
           var pt = ed.q.map(function (p) { return (p[0] * 1000).toFixed(1) + ',' + (p[1] * 1000).toFixed(1); }).join(' ');
           wrap.querySelector('polygon').setAttribute('points', pt); wrap.querySelector('path').setAttribute('d', 'M0,0H1000V1000H0Z M' + pt.replace(/ /g, ' L') + ' Z');
@@ -670,6 +692,8 @@
       });
     });
   }
+  /** 29-12 (user): "No border" = keep the whole picture */
+  function edWhole() { if (!ed || !ed.q) return; ed.q = [[0, 0], [1, 0], [1, 1], [0, 1]]; ed.found = false; ed.whole = true; qDraw(); }
   function whiteOn() { try { return localStorage.getItem('hncWhite') !== '0'; } catch (e) { return true; } }
   function whiteSet(v) { try { localStorage.setItem('hncWhite', v ? '1' : '0'); } catch (e) {} }
   /** move each side of the four-sided area outwards by ratio × card width (3 mm on a QID), corners clamped to the picture */
@@ -817,7 +841,9 @@
     scanStart(t, 'lead');
   }
   function leadFiles(files) {
-    leadPick = false; var left = files.length; msg('Preparing…', true);
+    leadPick = false;
+    if (EDQ[curType]) { var sp = pageSplit(files); if (sp.imgs.length) pageStart(sp.imgs, curType, 'lead'); files = sp.rest; if (!files.length) return; }
+    var left = files.length; msg('Preparing…', true);
     files.forEach(function (f) { prep(f, 1800, function (item) { item.type = curType; leadList.push(item); if (--left === 0) { drawLead(); msg('', true); } }, true); });
   }
   function drawLead() {
